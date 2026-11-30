@@ -57,7 +57,7 @@ const KITS = {
 
 // ---------- supers: each type plays out differently while the star is invulnerable ----------
 function startSuper(p) {
-  p.superT = 1.6 * (hasUp('encore') ? 1.4 : 1); p.superTick = 0; p.waveX = p.x; p.waveOn = KITS[p.char].superType === 'wave';
+  p.superT = 1.6 * (hasUp('encore') ? 1.4 : 1) * talentSuper(p); p.superTick = 0; p.waveX = p.x; p.waveOn = KITS[p.char].superType === 'wave';
 }
 function updateSuper(p, dt) {
   const g = game, kit = KITS[p.char], b = g.boss, type = kit.superType;

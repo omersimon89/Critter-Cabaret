@@ -11,13 +11,14 @@ const WORLD_BOSSES = ORDER;
 let S = { chars: ['panda', 'turtle', 'fox'], selReady: [false, true, true], onlineChar: 'panda', menuSel: 0, mode: 'title', t: 0, sel: 0, diffSel: 1, menu: null, pauseSel: 0, deathSel: 0, results: null, loadSel: 0, fade: 1, pickType: 'gramophone', lastNode: 'workshop' };
 
 function startFight(type, diff, opts = {}) {
+  if (!opts.noStory && !opts.daily && ACT_ORDER.includes(type) && maybeStory('pre_' + type, () => startFight(type, diff, Object.assign({}, opts, { noStory: true })))) return;
   if (S.chars && S.chars[0] && (NP === 1 || NET_HOST)) save.lastStar = S.chars[0];
   const D = DIFFS[diff], spec = BOSSES[type];
   const boss = spec.make(D.rm * (opts.rm || 1));
   boss.maxHp = boss.hp = BASE_HP[type] * D.hp;
   if (typeof NET !== 'undefined' && NET.role === 'host') netReslot();
   const players = [];
-  for (let i = 0; i < NP; i++) { const pl = makePlayer(i, S.chars[i] || 'panda', 200 + i * 120, S.levels && S.levels[i]); pl.attack = (S.attack && S.attack[i]) || 0; players.push(pl); }
+  for (let i = 0; i < NP; i++) { const pl = makePlayer(i, S.chars[i] || 'panda', 200 + i * 120, S.levels && S.levels[i]); pl.attack = (S.attack && S.attack[i]) || 0; applyTalents(pl); players.push(pl); }
   // in co-op the boss gets tougher so a full troupe still faces a real fight
   if (!spec.challenge && !spec.pvp) boss.maxHp = boss.hp = boss.maxHp * [1, 1.5, 2][NP - 1];
   pendingRewards = [];
@@ -71,6 +72,7 @@ function updateFight(dt) {
   for (const pl of g.plats) { pl.prevY = pl.y; pl.y = pl.baseY + Math.sin(g.time * 1.4 + pl.ph) * (pl.amp ?? 14); pl.dx = 0; }
   g.players.forEach((p, i) => updatePlayer(p, dt, g.state === 'fight' ? PI[i] : NOI));
   curOwner = null;
+  g.players.forEach(p => talentTick(p, dt));
   bossUpdate(b, dt);
   updateBullets(dt);
   // hazards
@@ -114,7 +116,7 @@ function finishFight() {
   if (g.daily && save.dailyDone !== g.daily.key) { save.dailyDone = g.daily.key; giveChest('gold', 'Daily Show'); }
   const xp = giveXp(g.players[0].char, fightXp(g, true));
   persist();
-  S.results = { g, gr, pts, isNew, t: 0, coins, ending: firstFinale, chests: pendingRewards.slice(), xp, fid: Date.now() };
+  S.results = { g, gr, pts, isNew, t: 0, coins, ending: firstFinale, chests: pendingRewards.slice(), xp, fid: Date.now(), post: 'post_' + g.type };
   S.mode = 'results';
   Music.play('results');
 }
@@ -122,7 +124,7 @@ function finishFight() {
 function drawFight(t) {
   const g = game, b = g.boss;
   ctx.save();
-  if (g.shake > 0) ctx.translate(rnd(-g.shake, g.shake) * 0.6, rnd(-g.shake, g.shake) * 0.6);
+  if (g.shake > 0 && shakeMult() > 0) ctx.translate(rnd(-g.shake, g.shake) * 0.6 * shakeMult(), rnd(-g.shake, g.shake) * 0.6 * shakeMult());
   if (g.scroll) drawRunBg(g, t); else if (g.flight) drawFlyBg(g, t); else if (g.pvp) drawArenaBg(); else ctx.drawImage(BG[g.type], 0, 0);
   if (!g.scroll && !g.flight && !g.pvp) drawBgLive(g.type, t);
   if (g.scroll) { ctx.save(); ctx.translate(-g.scroll.camX, 0); drawRunGround(g, t); }
@@ -221,7 +223,7 @@ function drawDancer(char, x, y, s, t, face) {
 }
 
 // ---------- main menu ----------
-const MENU_ITEMS = ['PLAY', 'ONLINE CO-OP', 'SAVE SLOTS', 'CONTROLS', 'FULL SCREEN', 'SOUND'];
+const MENU_ITEMS = ['PLAY', 'ONLINE CO-OP', 'SAVE SLOTS', 'SETTINGS', 'CONTROLS', 'FULL SCREEN'];
 function goMenu() { S.mode = 'menu'; S.menuSel = S.menuSel || 0; S.fade = 1; sfx.ok(); if (Music.curName !== 'title') Music.play('title'); }
 function menuAct(i) {
   sfx.ok();
@@ -232,9 +234,9 @@ function menuAct(i) {
   }
   else if (i === 1) { S.mode = 'online'; S.fade = 1; S.onlineSel = 0; S.joinCode = ''; if (!CHARS[S.onlineChar]) S.onlineChar = 'panda'; }
   else if (i === 2) goSlots();
-  else if (i === 3) { S.mode = 'controls'; S.fade = 1; }
-  else if (i === 4) toggleFullscreen();
-  else { save.muted = !save.muted; persist(); Snd.applyMute(); }
+  else if (i === 3) goSettings('menu');
+  else if (i === 4) { S.mode = 'controls'; S.fade = 1; }
+  else toggleFullscreen();
 }
 function updateMenu() {
   if (I.p.up) { S.menuSel = (S.menuSel + MENU_ITEMS.length - 1) % MENU_ITEMS.length; sfx.sel(); }
@@ -252,7 +254,7 @@ function drawMenu(t) {
   drawDancer('fox', W - 190, 560, 1.8, t + 0.4, -1);
   drawDancer('owl', W - 330, 640, 1.5, t + 1.1, -1);
   MENU_ITEMS.forEach((l, i) => {
-    const label = i === 5 ? 'SOUND: ' + (save.muted ? 'OFF' : 'ON') : i === 2 ? 'SAVE SLOTS (' + activeSlot + ')' : l;
+    const label = i === 2 ? 'SAVE SLOTS (' + activeSlot + ')' : l;
     button(label, W / 2 - 200, 156 + i * 76, 400, 62, S.menuSel === i, () => { S.menuSel = i; menuAct(i); }, 30);
   });
   ctx.font = `17px ${FONT_B}`; ctx.fillStyle = PAPER; ctx.textAlign = 'center';
@@ -319,7 +321,8 @@ function drawSelect(t) {
       ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'right'; ctx.font = `12px ${FONT_B}`; ctx.fillText(a ? kit.alt.desc : kit.desc, left + wide - 8, y + 14, wide * 0.5);
       hit(left, y, wide, 26, () => { if (!S.selReady[i]) { S.attack[i] = a; sfx.sel(); } });
     }
-    ctx.font = `13px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText('EX: ' + kit.ex + '  ·  Super: ' + kit.sup, cx, 580, wide);
+    ctx.font = `12px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText('EX: ' + kit.ex + '  ·  Super: ' + kit.sup, cx, 572, wide);
+    ctx.fillStyle = levelOf(c) >= MAX_LEVEL ? '#2f6e3a' : '#7a6a50'; ctx.fillText(talentLine(c), cx, 586, wide);
     if (ready) { ctx.save(); ctx.translate(cx + ih - 70, 160); ctx.rotate(0.25); rrect(-70, -24, 140, 48, 8, '#ffe066', 5); outlinedText('READY!', 0, 2, 28, '#c8323a', 'center', FONT_D, 0.01); ctx.restore(); }
     else button('READY', cx - 80, 594, 160, 34, false, () => { S.selReady[i] = true; sfx.ok(); }, 20);
     const keys = 'Left/Right star · Up/Down attack · ' + btn('jump') + ' ready · ' + btn('back') + ' back';
@@ -334,8 +337,9 @@ function drawControls(t) {
   sunburst(t, '#3b1a14', '#4c2219');
   rrect(40, 26, W - 80, H - 56, 14, PAPER, 6);
   outlinedText('CONTROLS', W / 2, 72, 48, '#c8323a', 'center', FONT_D, 0.01);
-  const rows = [['Move', 'Arrows / WASD', 'Left stick / D-pad', 'Left stick / D-pad', 'Joystick'], ['Jump · Parry (in air)', 'Z / Space', '✕', 'A', 'JUMP'], ['Attack', 'X', '□  or  R2', 'X  or  RT', 'FIRE'],
-    ['Dash', 'Shift', '○  or  L2', 'B  or  LT', 'DASH'], ['EX · Super', 'V', '△', 'Y', 'EX'], ['Lock aim', 'C', 'R1', 'RB', 'LOCK'], ['Swap attack', 'Q', 'L1', 'LB', 'SWAP'], ['Pause', 'Esc', 'OPTIONS', 'MENU', 'II']];
+  const k = a => keyName(ACT[a][0]);
+  const rows = [['Move', [k('left'), k('right'), k('up'), k('down')].join(' '), 'Left stick / D-pad', 'Left stick / D-pad', 'Joystick'], ['Jump · Parry (in air)', k('jump'), '✕', 'A', 'JUMP'], ['Attack', k('shoot'), '□  or  R2', 'X  or  RT', 'FIRE'],
+    ['Dash', k('dash'), '○  or  L2', 'B  or  LT', 'DASH'], ['EX · Super', k('ex'), '△', 'Y', 'EX'], ['Lock aim', k('lock'), 'R1', 'RB', 'LOCK'], ['Swap attack', k('swap'), 'L1', 'LB', 'SWAP'], ['Pause', k('pause'), 'OPTIONS', 'MENU', 'II']];
   const cols = [80, 330, 560, 800, 1030];
   ['Action', 'Keyboard', 'PlayStation', 'Xbox', 'Phone'].forEach((h, i) => outlinedText(h, cols[i], 126, 24, '#c8323a', 'left', FONT_D, 0.01));
   rows.forEach((r, j) => {
@@ -351,7 +355,7 @@ function drawControls(t) {
   hit(0, 0, W, H, () => { S.mode = 'menu'; S.fade = 1; });
 }
 function updateControls() { if (I.p.ok || I.p.jump || I.p.pause || I.p.dash) { S.mode = 'menu'; S.fade = 1; sfx.sel(); } }
-function goMap() { if (typeof NET !== 'undefined' && NET.role === 'host') netReslot(); S.mode = 'world'; S.menu = null; S.fade = 1; placeAtNode(S.lastNode || 'workshop'); sfx.ok(); Music.play('world'); }
+function goMap() { if (save.tutDone && maybeStory('intro', goMap)) return; if (typeof NET !== 'undefined' && NET.role === 'host') netReslot(); S.mode = 'world'; S.menu = null; S.fade = 1; placeAtNode(S.lastNode || 'workshop'); sfx.ok(); Music.play('world'); }
 function updateDiff() {
   if (I.p.left) { S.diffSel = (S.diffSel + 2) % 3; sfx.sel(); }
   if (I.p.right) { S.diffSel = (S.diffSel + 1) % 3; sfx.sel(); }
@@ -494,8 +498,9 @@ function updateResults(dt) {
 }
 function leaveResults() {
   if (S.results && S.results.pvp) { S.mode = 'online'; S.fade = 1; Music.play('title'); return; }
-  if (S.results && S.results.ending) { S.mode = 'ending'; S.fade = 1; Music.play('ending'); }
-  else goMap();
+  const toEnding = () => { S.mode = 'ending'; S.fade = 1; Music.play('ending'); };
+  if (S.results && S.results.ending) { if (!maybeStory('post_storm', toEnding)) toEnding(); }
+  else if (!(S.results && S.results.post && maybeStory(S.results.post, goMap))) goMap();
 }
 function updateEnding() { if (I.p.ok || I.p.jump) goMap(); }
 function drawResults(t) {
@@ -554,6 +559,8 @@ function frameBody(now) {
     case 'title': updateTitle(); updParts(dt); if (S.mode === 'title') drawTitle(T); else drawMenu(T); break;
     case 'menu': updateMenu(); if (S.mode === 'menu') drawMenu(T); else if (S.mode === 'select') drawSelect(T); else if (S.mode === 'controls') drawControls(T); else drawTitle(T); break;
     case 'select': updateSelect(); if (S.mode === 'select') drawSelect(T); else if (S.mode === 'world') drawWorld(T); else drawMenu(T); break;
+    case 'settings': updateSettings(dt); if (S.mode === 'settings') drawSettings(T); else if (S.mode === 'pause') drawPause(T); else drawMenu(T); break;
+    case 'story': updateStory(dt); if (S.mode === 'story') drawScene(T); else if (S.mode === 'fight') drawFight(T); else if (S.mode === 'world') drawWorld(T); else if (S.mode === 'ending') drawEnding(T); else drawMenu(T); break;
     case 'slots': updateSlots(); if (S.mode === 'slots') drawSlots(T); else if (S.mode === 'menu') drawMenu(T); else drawTitle(T); break;
     case 'controls': updateControls(); if (S.mode === 'controls') drawControls(T); else drawMenu(T); break;
     case 'world': updateWorld(dt); if (S.mode === 'world') { worldAutoWalk(dt); drawWorld(T); } else if (S.mode === 'fight') drawFight(T); else drawTitle(T); break;

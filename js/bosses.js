@@ -27,7 +27,7 @@ function damageBoss(dmg, fromSuper, owner) {
   if (!b.alive || g.state !== 'fight') return;
   dmg *= (g.pmult || 1);
   b.hp -= dmg; b.flash = 0.05; g.dmgDealt += dmg;
-  if (!fromSuper) addMeter(dmg / 75 * (hasUp('luck') ? 1.25 : 1) * (statOf(owner).meter || 1), owner);
+  if (!fromSuper) addMeter(dmg / 75 * (hasUp('luck') ? 1.25 : 1) * (statOf(owner).meter || 1) * talentMeter(owner), owner);
   const frac = b.hp / b.maxHp;
   if (b.phase === 1 && frac <= b.phases[0]) setPhase(2);
   else if (b.phase === 2 && frac <= b.phases[1]) { if (g.diff === 0) { knockout(); return; } setPhase(3); }

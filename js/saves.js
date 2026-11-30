@@ -12,6 +12,7 @@ function migrateSave() {
   if (!s.roster) { s.roster = ['panda']; s.chests = { wood: 0, silver: 0, gold: 0 }; for (const k of Object.keys(s.cleared)) if (s.cleared[k]) s.chests[k === 'storm' ? 'gold' : 'silver']++; }
   s.chests = s.chests || { wood: 0, silver: 0, gold: 0 };
   s.ach = s.ach || {}; s.stat = s.stat || { parries: 0, supers: 0 }; s.chDone = s.chDone || {}; s.xp = s.xp || {};
+  s.wanderDefeat = s.wanderDefeat || {}; s.story = s.story || {};
 }
 migrateSave();
 const STAGE_IDS = ['tut', 'ch_target', 'ch_dodge', 'ch_parry', 'run1', 'run2', 'fly1', 'fly2'];

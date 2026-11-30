@@ -69,7 +69,7 @@ function updatePlayer(p, dt, inp) {
   p.duck = !!h.down && p.onGround && !p.lock && p.dashT <= 0;
 
   if (pr.dash && p.dashCd <= 0 && p.dashT <= 0 && (p.onGround || !p.airDashed)) {
-    p.dashT = 0.19 * Math.sqrt(st.dash); p.dashCd = 0.36; if (ax) p.facing = ax;
+    p.dashT = 0.19 * Math.sqrt(st.dash); p.dashCd = talentDashCd(p); if (ax) p.facing = ax;
     if (!p.onGround) p.airDashed = true;
     p.duck = false; sfx.dash(); puff(p.x - p.facing * 20, p.y - 20, 4);
   }
@@ -77,7 +77,7 @@ function updatePlayer(p, dt, inp) {
   if (pr.jump) p.jumpBuf = 0.13; else p.jumpBuf -= dt;
   if (p.jumpBuf > 0 && p.coyote > 0 && p.dashT <= 0) {
     if (h.down && p.plat) { p.dropT = 0.25; p.plat = null; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; p.y += 3; }
-    else { p.vy = -1010 * st.jump; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; p.jumpHeld = true; p.plat = null; p.sq = 0.22; sfx.jump(); puff(p.x, p.y, 3, '#e9dcc0', 12); }
+    else { p.vy = -1010 * st.jump * talentJump(p); p.onGround = false; p.coyote = 0; p.jumpBuf = 0; p.jumpHeld = true; p.plat = null; p.sq = 0.22; sfx.jump(); puff(p.x, p.y, 3, '#e9dcc0', 12); }
   } else if (pr.jump && !p.onGround && p.coyote <= 0 && p.canParry) {
     p.parryT = 0.22; p.canParry = false; p.jumpBuf = 0;
   }
@@ -88,7 +88,7 @@ function updatePlayer(p, dt, inp) {
     p.dashT -= dt; p.vx = p.facing * 1080 * Math.sqrt(st.dash); p.vy = 0;
     if (Math.random() < 0.5) part({ type: 'line', x: p.x, y: p.y - rnd(10, 90), vx: p.facing * 900, vy: 0, color: 'rgba(27,18,9,.5)', life: 0.15 });
   } else {
-    p.vx = ((p.lock && p.onGround) || p.duck) ? 0 : ax * 430 * st.speed;
+    p.vx = ((p.lock && p.onGround) || p.duck) ? 0 : ax * 430 * st.speed * talentSpeed(p);
     p.vy = Math.min(1500, p.vy + 2700 * dt);
     // the owl glides: hold jump while falling
     if (st.glide && h.jump && !p.onGround && p.vy > 200) { p.vy = 200; if (Math.random() < 0.2) part({ type: 'puff', x: p.x + rnd(-20, 20), y: p.y - 40, vx: 0, vy: -20, color: '#f1dcb0', size: 6, life: 0.4 }); }
@@ -138,11 +138,12 @@ function hurtPlayer(p) {
   const g = game;
   if (p.inv > 0 || p.superT > 0 || p.dead || g.state !== 'fight') return;
   if (p.dashT > 0 && (hasCharm('smoke') || statOf(p).shellDash)) return;
+  if (talentBlocksHit(p)) return;
   p.hp--; p.inv = 2.0; p.hurtFace = 0.6; g.hits++;
   if (p.idx === 0) rumble(260, 0.9, 0.6);
   g.freeze = 0.12; g.shake = 14; sfx.hurt();
   burst(p.x, p.y - 60, 10, CHARS[p.char].shot[1], 380);
-  if (p.hp <= 0) { killPlayer(p); return; }
+  if (p.hp <= 0) { if (talentSavesLife(p)) return; killPlayer(p); return; }
   p.vy = -520; p.onGround = false; p.dashT = 0; p.exT = 0;
 }
 function killPlayer(p) {
@@ -169,6 +170,7 @@ function doParry(o, p) {
   p.inv = Math.max(p.inv, 0.25);
   addMeter(1, p); g.parries++; g.freeze = 0.2; sfx.parry();
   if (p.idx === 0 && typeof statParry === 'function') statParry();
+  talentOnParry(p);
 }
 
 function updateBullets(dt) {
@@ -206,7 +208,7 @@ function updateBullets(dt) {
     if (bl.hitCd > 0) continue;
     for (const c of b.hurt()) {
       if ((c.x - bl.x) ** 2 + (c.y - bl.y) ** 2 < (c.r + bl.r) ** 2) {
-        damageBoss(bl.dmg * dmgMult() * powerOf(bl.owner), false, bl.owner); sfx.hit();
+        damageBoss(bl.dmg * dmgMult() * powerOf(bl.owner) * critRoll(bl.owner, bl.x, bl.y), false, bl.owner); sfx.hit();
         if (bl.pierce && --bl.hits > 0) bl.hitCd = bl.pierce; else { bl.dead = true; if (bl.split) splitBullet(bl); }
         const col = bl.tint ? bl.tint[0] : '#ffe066';
         burst(bl.x, bl.y, bl.kind === 'ex' ? 10 : 2, bl.kind === 'ex' ? '#ff9a1f' : col, bl.kind === 'ex' ? 400 : 160, 'star', bl.kind === 'ex' ? 14 : 7);

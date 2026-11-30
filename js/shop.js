@@ -16,16 +16,18 @@ save.rewarded = save.rewarded || {};
 for (const k in save.beaten) if (save.beaten[k]) save.cleared[k] = true;
 
 // a boss opens once the act before it is cleared; the finale needs all five on Regular or Expert
-function isUnlocked(type) {
-  const i = ACT_ORDER.indexOf(type);
-  if (i <= 0) return true;
-  if (type === 'storm') return !!save.cleared.storm || MAIN_ACTS.every(k => save.beaten[k]);
-  return !!save.cleared[ACT_ORDER[i - 1]];
-}
-function lockReason(type) {
-  if (type === 'storm') { const left = MAIN_ACTS.filter(k => !save.beaten[k]).map(bossName); return 'Beat every act on Regular first (' + left.length + ' left)'; }
-  return 'Clear ' + bossName(ACT_ORDER[ACT_ORDER.indexOf(type) - 1]) + ' first';
-}
+// the island structure: every act on an open island can be played in any order;
+// clearing all of them opens the bridge to the next island
+const ISLAND_ACTS = [
+  { name: 'Curtain Call Isle', acts: ['gramophone', 'clock', 'kettle'] },
+  { name: 'Sugarplum Isle', acts: ['cake', 'magic', 'train'] },
+  { name: 'Bloom Isle', acts: ['flower', 'drum'] },
+  { name: 'Storm Peak', acts: ['storm'] }
+];
+const islandOfBoss = type => Math.max(0, ISLAND_ACTS.findIndex(i => i.acts.includes(type)));
+function islandOpen(i) { return i <= 0 || (islandOpen(i - 1) && ISLAND_ACTS[i - 1].acts.every(k => save.cleared[k])); }
+function isUnlocked(type) { return islandOpen(islandOfBoss(type)); }
+function lockReason(type) { const i = islandOfBoss(type), prev = ISLAND_ACTS[Math.max(0, i - 1)]; const left = prev.acts.filter(k => !save.cleared[k]).length; return 'Clear every act on ' + prev.name + ' first (' + left + ' left)'; }
 const NAMES = { gramophone: 'Gaspard Gramophone', clock: 'Tobias Ticktock', kettle: 'Captain Kettlebelly', cake: 'Marzipan Marge', magic: 'The Great Sockini', train: 'The Puffington Express', flower: 'Dame Dandelion', drum: 'Bruno Boom', storm: 'Baron Von Drizzle' };
 const bossName = k => NAMES[k];
 function nextAct() { return ACT_ORDER.find(k => isUnlocked(k) && !save.cleared[k]); }

@@ -119,10 +119,10 @@ function netTick() {
   const now = performance.now();
   if (now - NET.lastSend < 33) return;
   NET.lastSend = now;
-  const s = { t: 's', m: S.mode, music: Music.curName, sfx: NET.sfxQ.splice(0), chars: S.chars, np: NP };
+  const s = { st: S.scene ? { id: S.scene.id, i: S.scene.i, t: S.scene.t } : null, t: 's', m: S.mode, music: Music.curName, sfx: NET.sfxQ.splice(0), chars: S.chars, np: NP };
   if (game && ['fight', 'pause', 'deathcard'].includes(S.mode)) {
     const g = game;
-    s.g = { pvp: !!g.pvp, flight: !!g.flight, scroll: g.scroll ? { camX: g.scroll.camX, len: g.scroll.len, gaps: g.scroll.gaps, arenaX: g.scroll.arenaX, locked: g.scroll.locked, spec: { theme: g.scroll.spec.theme } } : null, failText: g.failText || null,
+    s.g = { pvpMode: g.pvpMode || null, ball: g.ball ? plain(g.ball) : null, crown: g.crown ? plain(g.crown) : null, scores: g.scores || null, pvp: !!g.pvp, flight: !!g.flight, scroll: g.scroll ? { camX: g.scroll.camX, len: g.scroll.len, gaps: g.scroll.gaps, arenaX: g.scroll.arenaX, locked: g.scroll.locked, spec: { theme: g.scroll.spec.theme } } : null, failText: g.failText || null,
       type: g.type, diff: g.diff, state: g.state, stT: g.stT, time: g.time, shake: g.shake, flashT: g.flashT, parries: g.parries,
       players: g.players.map(p => Object.assign(plain(p), { beam: p.beam ? plain(p.beam) : null })), boss: plain(g.boss),
       hz: g.hz.map(plain), bl: g.bullets.map(plain), plats: g.plats.map(plain) };
@@ -178,7 +178,7 @@ function drawGuest(t) {
     if (me && NET.myHp !== undefined && me.hp < NET.myHp) rumble(260, 0.9, 0.6);
     NET.myHp = me ? me.hp : undefined;
     game = { type: G.type, diff: G.diff, state: G.state, stT: G.stT, time: G.time, shake: G.shake, flashT: G.flashT, parries: G.parries, boss: NET.bossObj,
-      players: G.players, player: G.players[0], hz: G.hz, bullets: G.bl, plats: G.plats, freeze: 0, slow: 1, pvp: G.pvp, flight: G.flight, scroll: G.scroll, failText: G.failText };
+      players: G.players, player: G.players[0], hz: G.hz, bullets: G.bl, plats: G.plats, freeze: 0, slow: 1, pvp: G.pvp, flight: G.flight, scroll: G.scroll, failText: G.failText, pvpMode: G.pvpMode, ball: G.ball, crown: G.crown, scores: G.scores };
     drawFight(t);
     if (!G.players[NET.me]) banner('You will join from the next fight!');
     if (m === 'pause') banner('The host paused the game');
@@ -198,6 +198,7 @@ function drawGuest(t) {
     S.results = { xp: NET.xpFid === r.fid ? NET.lastXp : null, gr: r.gr, isNew: r.isNew, t: r.t, coins: r.coins, stamped: true, g: { type: r.g.type, diff: r.g.diff, time: r.g.time, parries: r.g.parries, cardsUsed: r.g.cardsUsed, players: r.g.hp.map(hp => ({ hp })), boss: { name: r.g.name } } };
     drawResults(t);
   } else if (m === 'ending') drawEnding(t);
+  else if (m === 'story' && s.st) drawScene(t, s.st);
   else waitingCard(t, 'The host is in the menus. Hang tight!');
   uiHits = []; // guests only watch the host's screens; their own clicks do nothing here
   if (S.picker) drawStarPicker(t);
@@ -218,6 +219,7 @@ function updateOnline() {
   if (I.p.up && !(S.onlineSel === 3 && kd.KeyW)) { S.onlineSel = (S.onlineSel + rows - 1) % rows; sfx.sel(); }
   if (I.p.down && !(S.onlineSel === 3 && kd.KeyS)) { S.onlineSel = (S.onlineSel + 1) % rows; sfx.sel(); }
   if (S.onlineSel === 0 && (I.p.left || I.p.right)) cycleOnlineChar(I.p.right ? 1 : -1);
+  if (S.onlineSel === 2 && (I.p.left || I.p.right)) { const k = PVP_MODES.indexOf(pvpModeOf()); S.pvpMode = PVP_MODES[(k + (I.p.right ? 1 : PVP_MODES.length - 1)) % PVP_MODES.length].id; toast(pvpModeOf().name + ': ' + pvpModeOf().desc); sfx.sel(); }
   const go = S.onlineSel === 3 ? I.p.ok : (I.p.ok || I.p.jump);
   if (go) onlineAct(S.onlineSel);
   if (I.p.pause) { netReset(); NP = 1; S.mode = 'menu'; S.fade = 1; sfx.sel(); }
@@ -254,7 +256,7 @@ function drawOnline(t) {
   ctx.font = `17px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'center';
   ctx.fillText('Up to 3 players on separate devices. Everyone needs internet. One player hosts, the others join.', W / 2, 110);
   const hosting = NET.role === 'host', ready = hosting && NET.guests.length;
-  const rows = ['YOUR STAR: ◀ ' + CHARS[S.onlineChar].name.toUpperCase() + ' ▶', ready ? 'START THE SHOW!' : hosting ? 'ROOM OPEN...' : 'HOST A GAME', ready ? 'PVP ARENA: BATTLE!' : 'PVP ARENA (needs friends)', 'JOIN: ' + (S.joinCode.padEnd(4, '_').split('').join(' ')), 'BACK'];
+  const rows = ['YOUR STAR: ◀ ' + CHARS[S.onlineChar].name.toUpperCase() + ' ▶', ready ? 'START THE SHOW!' : hosting ? 'ROOM OPEN...' : 'HOST A GAME', 'PVP: ' + pvpModeOf().name.toUpperCase() + (ready ? '  < >' : ' (needs friends)'), 'JOIN: ' + (S.joinCode.padEnd(4, '_').split('').join(' ')), 'BACK'];
   rows.forEach((l, i) => button(l, W / 2 - 230, 124 + i * 62, 460, 52, S.onlineSel === i, () => { S.onlineSel = i; onlineAct(i); }, 24));
   drawDancer(S.onlineChar, W / 2 - 330, 290, 1.2, t, 1);
   if (hosting && NET.code) {

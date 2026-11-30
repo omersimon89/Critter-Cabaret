@@ -1,37 +1,59 @@
 // ===== Critter Cabaret — Curtain Call Isle, the walkable overworld =====
 'use strict';
-const WW = 2600, WH = 1700;
-const LAND = [[1300, 860, 1080, 620], [640, 520, 430, 330], [2080, 1260, 470, 330], [540, 1210, 400, 300], [1960, 560, 430, 300], [1300, 330, 330, 220], [2330, 300, 240, 190], [330, 860, 270, 250], [1280, 1460, 420, 170]];
+const WW = 3400, WH = 2200;
+// four islands joined by bridges; a bridge opens once every act on the island before it is cleared
+const ISLANDS = [
+  { id: 'home', grass: '#93bf63', light: 'rgba(190,225,120,.45)', dark: 'rgba(80,130,55,.32)', hub: { x: 900, y: 1525 },
+    blobs: [[900, 1500, 780, 500], [600, 1180, 340, 260], [1300, 1250, 320, 240]] },
+  { id: 'sugar', grass: '#a8d8b0', light: 'rgba(255,240,250,.55)', dark: 'rgba(120,180,150,.3)', hub: { x: 2450, y: 1480 },
+    blobs: [[2500, 1450, 620, 420], [2850, 1250, 300, 220]] },
+  { id: 'bloom', grass: '#7fbf5a', light: 'rgba(255,240,160,.4)', dark: 'rgba(60,110,40,.35)', hub: { x: 2600, y: 640 },
+    blobs: [[2600, 520, 600, 330], [2200, 420, 280, 200]] },
+  { id: 'storm', grass: '#8a8f86', light: 'rgba(200,210,220,.3)', dark: 'rgba(40,45,60,.4)', hub: { x: 1250, y: 560 },
+    blobs: [[1100, 450, 420, 300]] }
+];
+const LAND = ISLANDS.flatMap(i => i.blobs);
+const BRIDGES = [
+  { from: 0, to: 1, a: { x: 1600, y: 1480 }, b: { x: 1960, y: 1480 } },
+  { from: 1, to: 2, a: { x: 2560, y: 1100 }, b: { x: 2560, y: 800 } },
+  { from: 2, to: 3, a: { x: 1990, y: 470 }, b: { x: 1450, y: 470 } }
+];
+const islandName = i => ISLAND_ACTS[i] ? ISLAND_ACTS[i].name : '';
+function inBlobs(blobs, x, y, m) { for (const [cx, cy, rx, ry] of blobs) { const dx = (x - cx) / (rx * m), dy = (y - cy) / (ry * m); if (dx * dx + dy * dy < 1) return true; } return false; }
+function islandAt(x, y) { for (let i = 0; i < ISLANDS.length; i++) if (inBlobs(ISLANDS[i].blobs, x, y, 1.05)) return i; return -1; }
+function segDist(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, k = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / L, 0, 1); return Math.hypot(p.x - (a.x + dx * k), p.y - (a.y + dy * k)); }
+const bridgeOpen = br => islandOpen(br.to);
+function onBridge(x, y, any) { for (const br of BRIDGES) if ((any || bridgeOpen(br)) && segDist({ x, y }, br.a, br.b) < 30) return true; return false; }
 const NODES = [
-  { id: 'workshop', x: 1250, y: 900, label: 'The Green Room', sub: 'Pick a charm', r: 85, draw: drawWorkshop },
-  { id: 'gramophone', boss: 'gramophone', x: 640, y: 520, label: 'The Velvet Lantern', r: 95, draw: drawClub },
-  { id: 'clock', boss: 'clock', x: 1300, y: 330, label: 'The Clocktower Loft', r: 70, draw: drawTower },
-  { id: 'kettle', boss: 'kettle', x: 2200, y: 1330, label: 'The Galley Table', r: 100, draw: drawShip },
-  { id: 'cake', boss: 'cake', x: 520, y: 1200, label: 'The Sugarplum Bakery', r: 90, draw: drawBakery },
-  { id: 'magic', boss: 'magic', x: 1960, y: 560, label: 'The Moonlit Big Top', r: 105, draw: drawTent },
-  { id: 'train', boss: 'train', x: 2150, y: 950, label: 'Whistlestop Station', r: 100, draw: (n, t) => drawStation(n, t) },
-  { id: 'flower', boss: 'flower', x: 330, y: 850, label: 'The Greenhouse', r: 95, draw: (n, t) => drawGreenhouse(n, t) },
-  { id: 'drum', boss: 'drum', x: 1260, y: 1440, label: 'The Bandstand', r: 95, draw: (n, t) => drawBandstand(n, t) },
-  { id: 'storm', boss: 'storm', x: 2360, y: 330, label: 'Storm Peak', r: 110, draw: drawPeak },
-  { id: 'fuse', shop: 'fuse', x: 1640, y: 820, label: "Madame Fuse's Fireworks", sub: 'Buy upgrades', r: 80, draw: drawFuseShop },
-  { id: 'wagon', shop: 'wagon', x: 880, y: 990, label: 'The Trinket Wagon', sub: 'Buy charms', r: 75, draw: drawWagonShop },
-  { id: 'prize', prize: true, x: 1530, y: 1180, label: 'The Prize Booth', sub: 'Open chests', r: 80, draw: (n, t) => drawPrizeBooth(n, t) },
-  { id: 'tent', challenge: true, x: 1010, y: 470, label: 'The Challenge Tent', sub: 'Short stages that give chests', r: 90, draw: (n, t) => drawTentNode(n, t) },
-  { id: 'gate', adventure: true, x: 1880, y: 1490, label: 'The Adventure Gate', sub: 'Running and flying stages', r: 95, draw: (n, t) => drawGateNode(n, t) }
+  { id: 'workshop', x: 900, y: 1400, label: 'The Green Room', sub: 'Pick a charm', r: 85, draw: drawWorkshop },
+  { id: 'gramophone', boss: 'gramophone', x: 520, y: 1130, label: 'The Velvet Lantern', r: 95, draw: drawClub },
+  { id: 'clock', boss: 'clock', x: 1290, y: 1150, label: 'The Clocktower Loft', r: 70, draw: drawTower },
+  { id: 'kettle', boss: 'kettle', x: 1500, y: 1690, label: 'The Galley Table', r: 100, draw: drawShip },
+  { id: 'fuse', shop: 'fuse', x: 560, y: 1620, label: "Madame Fuse's Fireworks", sub: 'Buy upgrades', r: 80, draw: drawFuseShop },
+  { id: 'wagon', shop: 'wagon', x: 1180, y: 1830, label: 'The Trinket Wagon', sub: 'Buy charms', r: 75, draw: drawWagonShop },
+  { id: 'prize', prize: true, x: 300, y: 1420, label: 'The Prize Booth', sub: 'Open chests', r: 80, draw: (n, t) => drawPrizeBooth(n, t) },
+  { id: 'tent', challenge: true, x: 1230, y: 1430, label: 'The Challenge Tent', sub: 'Daily Show, Rehearsal and challenges', r: 90, draw: (n, t) => drawTentNode(n, t) },
+  { id: 'gate', adventure: true, x: 780, y: 1870, label: 'The Adventure Gate', sub: 'Running and flying stages', r: 95, draw: (n, t) => drawGateNode(n, t) },
+  { id: 'cake', boss: 'cake', x: 2250, y: 1380, label: 'The Sugarplum Bakery', r: 90, draw: drawBakery },
+  { id: 'magic', boss: 'magic', x: 2800, y: 1230, label: 'The Moonlit Big Top', r: 105, draw: drawTent },
+  { id: 'train', boss: 'train', x: 2620, y: 1690, label: 'Whistlestop Station', r: 100, draw: (n, t) => drawStation(n, t) },
+  { id: 'flower', boss: 'flower', x: 2250, y: 430, label: 'The Greenhouse', r: 95, draw: (n, t) => drawGreenhouse(n, t) },
+  { id: 'drum', boss: 'drum', x: 2860, y: 520, label: 'The Bandstand', r: 95, draw: (n, t) => drawBandstand(n, t) },
+  { id: 'storm', boss: 'storm', x: 1060, y: 400, label: 'Storm Peak', r: 110, draw: drawPeak }
 ];
 let COINS = [];
 const NPCS = [
-  { id: 'ember', x: 960, y: 690, name: 'Old Ember', draw: drawEmber, lines: ["Psst! Anything pink can be parried, sonny.", "Jump, then press jump AGAIN in mid-air while you touch it.", "Every parry fills a whole card of your super meter."] },
-  { id: 'pip', x: 1700, y: 1040, name: 'Pip the Thimble', draw: drawPip, lines: ["Hold the lock button to plant your feet and aim any which way.", "Spend one card for an EX move...", "...or save all five for your star's super!"] },
-  { id: 'postie', x: 900, y: 1260, name: 'Postie', draw: drawPostie, lines: ["Mail call! Simple billing ends before the final act.", "Only Expert billing can earn you an S grade.", "Tip: press the swap button out here to change your star any time."] }
+  { id: 'ember', x: 700, y: 1300, name: 'Old Ember', draw: drawEmber, lines: ["Psst! Anything pink can be parried, sonny.", "Jump, then press jump AGAIN in mid-air while you touch it.", "Every parry fills a whole card of your super meter."] },
+  { id: 'pip', x: 1080, y: 1650, name: 'Pip the Thimble', draw: drawPip, lines: ["Each island has its own acts. You can take them on in any order!", "Clear every act on an island and the bridge to the next one opens.", "Spend one card for an EX move, or save all five for your super!"] },
+  { id: 'postie', x: 420, y: 1790, name: 'Postie', draw: drawPostie, lines: ["Mail call! Simple billing ends before the final act.", "Only Expert billing can earn you an S grade.", "Tip: press the swap button out here to change your star any time."] }
 ];
-let TREES = [], PROPS = [], FLOWERBEDS = [], POND = null;
-const W_ST = { x: 1250, y: 1010, facing: 1, runT: 0, vx: 0, near: null, dialog: null, cam: { x: 0, y: 0 } };
+let TREES = [], PROPS = [], FLOWERBEDS = [], POND = null, PATHS = [];
+const W_ST = { x: 900, y: 1570, facing: 1, runT: 0, vx: 0, near: null, dialog: null, cam: { x: 0, y: 0 } };
 let worldCanvas = null;
 
 function onLand(x, y, m = 0.93) {
-  for (const [cx, cy, rx, ry] of LAND) { const dx = (x - cx) / (rx * m), dy = (y - cy) / (ry * m); if (dx * dx + dy * dy < 1) return true; }
-  return false;
+  if (inBlobs(LAND, x, y, m)) return true;
+  return m <= 0.95 && m >= 0.9 && onBridge(x, y); // only walking checks use bridges
 }
 function solids() {
   const s = [];
@@ -46,95 +68,117 @@ let SOLIDS = [];
 function freeSpot(R, minR, tries = 2000) {
   for (let i = 0; i < tries; i++) {
     const x = R() * WW, y = R() * WH;
-    if (!onLand(x, y, 0.85)) continue;
+    if (!inBlobs(LAND, x, y, 0.85)) continue;
     if (NODES.some(n => Math.hypot(n.x - x, n.y - y) < n.r + minR + 40)) continue;
     if (NPCS.some(n => Math.hypot(n.x - x, n.y - y) < minR + 60)) continue;
     if (nearPath(x, y, minR + 30)) continue;
     if (PROPS.some(p => Math.hypot(p.x - x, p.y - y) < minR + 90)) continue;
+    if (ISLANDS.some(il => Math.hypot(il.hub.x - x, il.hub.y - y) < minR + 110)) continue;
     return { x, y };
   }
   return null;
 }
-function landPath(g, m) { g.beginPath(); for (const [cx, cy, rx, ry] of LAND) { g.moveTo(cx + rx * m, cy); g.ellipse(cx, cy, rx * m, ry * m, 0, 0, TAU); } }
+function landPath(g, m, blobs) { g.beginPath(); for (const [cx, cy, rx, ry] of (blobs || LAND)) { g.moveTo(cx + rx * m, cy); g.ellipse(cx, cy, rx * m, ry * m, 0, 0, TAU); } }
+// every dirt path: hub of the island -> each place on it, and hub -> the ends of its bridges
+function buildPaths() {
+  const curve = (a, b) => { const c = { x: (a.x + b.x) / 2 + (b.y - a.y) * 0.15, y: (a.y + b.y) / 2 - (b.x - a.x) * 0.1 }; return [a, c, b]; };
+  PATHS = [];
+  for (const n of NODES) { const isl = ISLANDS[Math.max(0, islandAt(n.x, n.y))]; PATHS.push(curve(isl.hub, { x: n.x, y: n.y + n.r * 0.6 })); }
+  for (const br of BRIDGES) { PATHS.push(curve(ISLANDS[br.from].hub, br.a)); PATHS.push(curve(ISLANDS[br.to].hub, br.b)); }
+}
 function buildWorld() {
   const R = mulberry(4242);
-  PROPS = [{ kind: 'windmill', x: 1590, y: 300, r: 40 }, { kind: 'lighthouse', x: 2470, y: 1180, r: 30 }, { kind: 'sign', x: 1150, y: 1060, r: 12 }];
+  buildPaths();
+  PROPS = [{ kind: 'windmill', x: 2960, y: 1590, r: 40 }, { kind: 'lighthouse', x: 240, y: 1650, r: 30 }, { kind: 'sign', x: 820, y: 1610, r: 12 }];
   POND = null; const ps = freeSpot(R, 100); if (ps) POND = { x: ps.x, y: ps.y, r: 95 };
   TREES = [];
   let tries = 0;
-  while (TREES.length < 85 && tries++ < 4000) {
+  while (TREES.length < 120 && tries++ < 6000) {
     const x = R() * WW, y = R() * WH;
-    if (!onLand(x, y, 0.88)) continue;
+    if (!inBlobs(LAND, x, y, 0.88)) continue;
     if (NODES.some(n => Math.hypot(n.x - x, n.y - y) < n.r + 110)) continue;
     if (NPCS.some(n => Math.hypot(n.x - x, n.y - y) < 120)) continue;
     if (PROPS.some(p => Math.hypot(p.x - x, p.y - y) < 120)) continue;
+    if (ISLANDS.some(il => Math.hypot(il.hub.x - x, il.hub.y - y) < 150)) continue;
     if (POND && Math.hypot(POND.x - x, POND.y - y) < POND.r + 70) continue;
     if (TREES.some(t => Math.hypot(t.x - x, t.y - y) < 85)) continue;
     if (nearPath(x, y, 70)) continue;
-    const coast = !onLand(x, y, 0.8), r = R();
-    TREES.push({ x, y, r: 28 + R() * 22, kind: coast ? 'palm' : r < 0.28 ? 'pine' : r < 0.45 ? 'bush' : 'round', ph: R() * 6, tone: R() });
+    const isl = islandAt(x, y), coast = !inBlobs(LAND, x, y, 0.8), r = R();
+    const kind = isl === 1 ? (r < 0.6 ? 'lolly' : 'bush') : isl === 3 ? (r < 0.7 ? 'dead' : 'pine') : isl === 2 ? (r < 0.75 ? 'round' : 'bush') : coast ? 'palm' : r < 0.28 ? 'pine' : r < 0.45 ? 'bush' : 'round';
+    TREES.push({ x, y, r: 28 + R() * 22, kind, ph: R() * 6, tone: isl === 2 ? 0.85 + R() * 0.15 : R(), isl });
   }
   SOLIDS = solids();
   COINS = [];
   tries = 0;
-  while (COINS.length < 12 && tries++ < 4000) {
+  while (COINS.length < 12 && tries++ < 5000) {
     const x = R() * WW, y = R() * WH;
-    if (!onLand(x, y, 0.85)) continue;
+    if (!inBlobs(LAND, x, y, 0.85)) continue;
     if (SOLIDS.some(s => Math.hypot(s.x - x, s.y - y) < s.r + 40)) continue;
-    if (COINS.some(c => Math.hypot(c.x - x, c.y - y) < 260)) continue;
+    if (COINS.some(c => Math.hypot(c.x - x, c.y - y) < 300)) continue;
     COINS.push({ id: 'c' + COINS.length, x, y });
   }
   FLOWERBEDS = [];
-  for (let i = 0; i < 10; i++) { const s = freeSpot(R, 30, 400); if (s) FLOWERBEDS.push(s); }
+  for (let i = 0; i < 18; i++) { const s = freeSpot(R, 30, 400); if (s && (i < 10 || islandAt(s.x, s.y) === 2)) FLOWERBEDS.push(s); }
 
   worldCanvas = makeCanvas(WW, WH);
   const g = worldCanvas.getContext('2d');
-  // ---- the sea: deep water, shallow halos, wave marks ----
+  // ---- the sea ----
   const og = g.createLinearGradient(0, 0, 0, WH); og.addColorStop(0, '#3f8f9f'); og.addColorStop(1, '#2c6a80');
   g.fillStyle = og; g.fillRect(0, 0, WW, WH);
   for (const [m, a] of [[1.2, 0.12], [1.12, 0.18], [1.06, 0.22]]) { g.fillStyle = `rgba(150,225,215,${a})`; landPath(g, m); g.fill(); }
   g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 3; g.lineCap = 'round';
-  for (let i = 0; i < 420; i++) { const x = R() * WW, y = R() * WH; if (onLand(x, y, 1.1)) continue; const s = 0.6 + R(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 12 * s, y - 7 * s, x + 24 * s, y); g.quadraticCurveTo(x + 36 * s, y + 7 * s, x + 48 * s, y); g.stroke(); }
-  // rocks poking out of the water near the coast
-  for (let i = 0; i < 40; i++) { const x = R() * WW, y = R() * WH; if (onLand(x, y, 1.08) || !onLand(x, y, 1.25)) continue; g.fillStyle = '#7d7f86'; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 12 + R() * 14, 8 + R() * 8, 0, Math.PI, TAU); g.closePath(); g.fill(); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y + 2, 22, 5, 0, 0, Math.PI); g.stroke(); }
+  for (let i = 0; i < 700; i++) { const x = R() * WW, y = R() * WH; if (inBlobs(LAND, x, y, 1.1)) continue; const s = 0.6 + R(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 12 * s, y - 7 * s, x + 24 * s, y); g.quadraticCurveTo(x + 36 * s, y + 7 * s, x + 48 * s, y); g.stroke(); }
+  for (let i = 0; i < 70; i++) { const x = R() * WW, y = R() * WH; if (inBlobs(LAND, x, y, 1.08) || !inBlobs(LAND, x, y, 1.25)) continue; g.fillStyle = '#7d7f86'; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 12 + R() * 14, 8 + R() * 8, 0, Math.PI, TAU); g.closePath(); g.fill(); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y + 2, 22, 5, 0, 0, Math.PI); g.stroke(); }
   // compass rose
   g.save(); g.translate(170, WH - 170); g.strokeStyle = INK; g.lineWidth = 4; g.fillStyle = 'rgba(243,227,195,.85)';
   g.beginPath(); g.arc(0, 0, 80, 0, TAU); g.fill(); g.stroke();
   for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.fillStyle = i % 2 ? '#c8323a' : '#1b1209'; g.beginPath(); g.moveTo(0, -74); g.lineTo(14, 0); g.lineTo(-14, 0); g.closePath(); g.fill(); g.stroke(); }
   g.fillStyle = INK; g.font = `26px ${FONT_D}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 0, -100); g.restore();
-  // ---- cliffs (the island's side), foam line, beach ----
+  // ---- bridges (drawn under the islands' edges so they look tucked in) ----
+  for (const br of BRIDGES) {
+    const ang = Math.atan2(br.b.y - br.a.y, br.b.x - br.a.x), L = Math.hypot(br.b.x - br.a.x, br.b.y - br.a.y);
+    g.save(); g.translate(br.a.x, br.a.y); g.rotate(ang);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-20, 26, L + 40, 18);
+    for (let x = 30; x < L; x += 90) { g.fillStyle = '#5a3418'; g.strokeStyle = INK; g.lineWidth = 3; g.fillRect(x - 7, 30, 14, 40); g.strokeRect(x - 7, 30, 14, 40); }
+    g.fillStyle = INK; g.fillRect(-24, -34, L + 48, 68);
+    g.fillStyle = '#a8703a'; g.fillRect(-20, -30, L + 40, 60);
+    g.strokeStyle = 'rgba(40,20,5,.55)'; g.lineWidth = 2; for (let x = -10; x < L + 20; x += 18) { g.beginPath(); g.moveTo(x, -30); g.lineTo(x, 30); g.stroke(); }
+    for (const side of [-1, 1]) { g.strokeStyle = INK; g.lineWidth = 7; g.beginPath(); g.moveTo(-20, side * 34); g.lineTo(L + 20, side * 34); g.stroke(); g.strokeStyle = '#d9b779'; g.lineWidth = 3; g.stroke(); for (let x = -20; x <= L + 20; x += 60) { g.fillStyle = '#7a4a26'; g.beginPath(); g.arc(x, side * 34, 7, 0, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); } }
+    g.restore();
+  }
+  // ---- cliffs, foam, beaches ----
   g.save(); g.translate(0, 26); g.fillStyle = '#7a4a26'; landPath(g, 1.0); g.fill(); g.restore();
   g.save(); g.translate(0, 14); g.fillStyle = '#9a6236'; landPath(g, 1.0); g.fill(); g.restore();
   g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 7; g.setLineDash([18, 12]); for (const [cx, cy, rx, ry] of LAND) { g.beginPath(); g.ellipse(cx, cy + 30, rx * 1.01, ry * 1.01, 0, 0.15, Math.PI - 0.15); g.stroke(); } g.setLineDash([]);
   g.strokeStyle = INK; g.lineWidth = 10; for (const [cx, cy, rx, ry] of LAND) { g.beginPath(); g.ellipse(cx, cy, rx * 1.02, ry * 1.02, 0, 0, TAU); g.stroke(); }
-  g.fillStyle = '#ecd59a'; landPath(g, 1.02); g.fill();
+  ISLANDS.forEach((il, i) => { g.fillStyle = i === 3 ? '#b9b2a2' : i === 1 ? '#f6e3c3' : '#ecd59a'; landPath(g, 1.02, il.blobs); g.fill(); });
   g.fillStyle = 'rgba(190,150,90,.35)'; landPath(g, 0.995); g.fill();
-  // shells and starfish on the sand
-  for (let i = 0; i < 160; i++) { const x = R() * WW, y = R() * WH; if (!onLand(x, y, 1.015) || onLand(x, y, 0.965)) continue; if (i % 5 === 0) { g.save(); g.translate(x, y); g.rotate(R() * 6); g.fillStyle = '#e8925a'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, rr = k % 2 ? 3 : 8; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); g.restore(); } else { g.fillStyle = 'rgba(255,250,235,.9)'; g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); } }
-  // ---- grass ----
-  g.fillStyle = '#93bf63'; landPath(g, 0.965); g.fill();
-  g.save(); landPath(g, 0.965); g.clip();
-  for (let i = 0; i < 90; i++) { const x = R() * WW, y = R() * WH, r = 80 + R() * 200; const gr = g.createRadialGradient(x, y, 0, x, y, r); const light = R() < 0.55; gr.addColorStop(0, light ? 'rgba(190,225,120,.45)' : 'rgba(80,130,55,.32)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
-  g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 40; for (let x = -WH; x < WW; x += 110) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + WH, WH); g.stroke(); }
-  // gentle hills
-  for (let i = 0; i < 14; i++) { const s = freeSpot(R, 70, 300); if (!s) continue; const gr = g.createRadialGradient(s.x - 20, s.y - 20, 4, s.x, s.y, 90); gr.addColorStop(0, '#b6d97a'); gr.addColorStop(1, 'rgba(110,160,70,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(s.x, s.y, 110, 60, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(60,100,40,.35)'; g.lineWidth = 3; g.beginPath(); g.ellipse(s.x, s.y + 6, 100, 50, 0, 0.2, Math.PI - 0.2); g.stroke(); }
-  g.restore();
-  // tufts, clover, pebbles, scattered flowers
-  for (let i = 0; i < 1400; i++) {
-    const x = R() * WW, y = R() * WH; if (!onLand(x, y, 0.94)) continue;
-    const k = i % 4;
-    if (k === 0) { g.strokeStyle = 'rgba(50,90,30,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4, y - 9); g.moveTo(x + 3, y); g.lineTo(x + 3, y - 11); g.moveTo(x + 6, y); g.lineTo(x + 10, y - 8); g.stroke(); }
-    else if (k === 1) { g.fillStyle = 'rgba(70,120,45,.5)'; for (let q = 0; q < 3; q++) { g.beginPath(); g.arc(x + Math.cos(q * 2.1) * 4, y + Math.sin(q * 2.1) * 4, 3.5, 0, TAU); g.fill(); } }
-    else if (k === 2 && i % 8 === 2) { g.fillStyle = '#b9b2a2'; g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 5, 3.5, 0, 0, TAU); g.fill(); g.stroke(); }
-    else if (k === 3 && i % 3 === 0) { g.fillStyle = pick(['#f6ecd8', '#f1c94a', '#c8323a', '#9c7bb5', '#7ec8ff']); g.beginPath(); g.arc(x, y, 3.5, 0, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2; g.stroke(); }
+  for (let i = 0; i < 260; i++) { const x = R() * WW, y = R() * WH; if (!inBlobs(LAND, x, y, 1.015) || inBlobs(LAND, x, y, 0.965)) continue; if (i % 5 === 0) { g.save(); g.translate(x, y); g.rotate(R() * 6); g.fillStyle = '#e8925a'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, rr = k % 2 ? 3 : 8; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); g.restore(); } else { g.fillStyle = 'rgba(255,250,235,.9)'; g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); } }
+  // ---- grass, each island in its own colours ----
+  ISLANDS.forEach((il, i) => {
+    g.fillStyle = il.grass; landPath(g, 0.965, il.blobs); g.fill();
+    g.save(); landPath(g, 0.965, il.blobs); g.clip();
+    for (let k = 0; k < 40; k++) { const [cx, cy, rx, ry] = il.blobs[k % il.blobs.length]; const x = cx + (R() - 0.5) * rx * 2, y = cy + (R() - 0.5) * ry * 2, r = 80 + R() * 200; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, R() < 0.55 ? il.light : il.dark); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 40; for (let x = -WH; x < WW; x += 110) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + WH, WH); g.stroke(); }
+    // island details: sprinkles on Sugarplum, cracks and pebbles on Storm Peak
+    if (i === 1) for (let k = 0; k < 500; k++) { const [cx, cy, rx, ry] = il.blobs[k % il.blobs.length]; const x = cx + (R() - 0.5) * rx * 2, y = cy + (R() - 0.5) * ry * 2; g.fillStyle = pick(['#f1c94a', '#9c7bb5', '#7ec8ff', '#fbf7ee', '#e8925a']); g.save(); g.translate(x, y); g.rotate(R() * 6); g.fillRect(-5, -1.5, 10, 3); g.restore(); }
+    if (i === 3) for (let k = 0; k < 60; k++) { const [cx, cy, rx, ry] = il.blobs[0]; const x = cx + (R() - 0.5) * rx * 2, y = cy + (R() - 0.5) * ry * 2; g.strokeStyle = 'rgba(30,30,40,.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 14, y + 6); g.lineTo(x + 20, y - 4); g.lineTo(x + 34, y + 2); g.stroke(); }
+    g.restore();
+  });
+  for (let i = 0; i < 14; i++) { const s = freeSpot(R, 70, 300); if (!s) continue; const gr = g.createRadialGradient(s.x - 20, s.y - 20, 4, s.x, s.y, 90); gr.addColorStop(0, 'rgba(255,255,230,.35)'); gr.addColorStop(1, 'rgba(110,160,70,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(s.x, s.y, 110, 60, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(40,60,30,.3)'; g.lineWidth = 3; g.beginPath(); g.ellipse(s.x, s.y + 6, 100, 50, 0, 0.2, Math.PI - 0.2); g.stroke(); }
+  for (let i = 0; i < 2400; i++) {
+    const x = R() * WW, y = R() * WH; if (!inBlobs(LAND, x, y, 0.94)) continue;
+    const k = i % 4, isl = islandAt(x, y);
+    if (k === 0) { g.strokeStyle = isl === 3 ? 'rgba(40,40,40,.5)' : 'rgba(50,90,30,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4, y - 9); g.moveTo(x + 3, y); g.lineTo(x + 3, y - 11); g.moveTo(x + 6, y); g.lineTo(x + 10, y - 8); g.stroke(); }
+    else if (k === 1 && isl !== 3) { g.fillStyle = 'rgba(70,120,45,.5)'; for (let q = 0; q < 3; q++) { g.beginPath(); g.arc(x + Math.cos(q * 2.1) * 4, y + Math.sin(q * 2.1) * 4, 3.5, 0, TAU); g.fill(); } }
+    else if (k === 2 && (i % 8 === 2 || isl === 3)) { g.fillStyle = '#b9b2a2'; g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 5, 3.5, 0, 0, TAU); g.fill(); g.stroke(); }
+    else if (k === 3 && (i % 3 === 0 || isl === 2) && isl !== 3) { g.fillStyle = pick(['#f6ecd8', '#f1c94a', '#c8323a', '#9c7bb5', '#7ec8ff']); g.beginPath(); g.arc(x, y, 3.5, 0, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2; g.stroke(); }
   }
-  // flower beds
   for (const f of FLOWERBEDS) {
     g.fillStyle = '#6b4424'; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.ellipse(f.x, f.y, 46, 20, 0, 0, TAU); g.fill(); g.stroke();
     const col = pick(['#c8323a', '#f1c94a', '#9c7bb5', '#fbf7ee', '#e8925a']);
     for (let k = 0; k < 9; k++) { const fx = f.x - 34 + (k % 5) * 17, fy = f.y - 8 + Math.floor(k / 5) * 12; g.strokeStyle = '#4f8f3a'; g.lineWidth = 2; g.beginPath(); g.moveTo(fx, fy + 6); g.lineTo(fx, fy - 4); g.stroke(); g.fillStyle = col; for (let q = 0; q < 5; q++) { g.beginPath(); g.arc(fx + Math.cos(q * 1.26) * 4, fy - 6 + Math.sin(q * 1.26) * 4, 3, 0, TAU); g.fill(); } g.fillStyle = '#f1c94a'; g.beginPath(); g.arc(fx, fy - 6, 2, 0, TAU); g.fill(); }
   }
-  // the pond
   if (POND) {
     const { x, y, r } = POND;
     g.fillStyle = '#c9b27a'; g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y, r + 12, r * 0.6 + 10, 0, 0, TAU); g.fill(); g.stroke();
@@ -142,47 +186,35 @@ function buildWorld() {
     g.fillStyle = pg; g.beginPath(); g.ellipse(x, y, r, r * 0.6, 0, 0, TAU); g.fill(); g.lineWidth = 3; g.stroke();
     for (const [lx, ly] of [[-40, -10], [30, 14], [10, -28], [-10, 22]]) { g.fillStyle = '#6aa14d'; g.beginPath(); g.moveTo(x + lx, y + ly); g.arc(x + lx, y + ly, 13, 0.4, TAU - 0.1); g.closePath(); g.fill(); g.lineWidth = 2; g.stroke(); }
     g.fillStyle = '#ff9ac8'; g.beginPath(); g.arc(x + 30, y + 10, 5, 0, TAU); g.fill();
-    for (let k = 0; k < 6; k++) { const a = Math.PI + k * 0.25; g.strokeStyle = '#4f8f3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r * 0.6 + 4)); g.lineTo(x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r * 0.6 + 4) - 26); g.stroke(); g.fillStyle = '#7a4a26'; g.beginPath(); g.ellipse(x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r * 0.6 + 4) - 28, 3, 7, 0, 0, TAU); g.fill(); }
   }
-  // ---- cobblestone paths from the Green Room to every place ----
-  // Every layer is drawn for ALL paths before the next layer, so the outlines never cross
-  // over another path's dirt; the paths meet in a round cobbled plaza in front of the Green Room.
-  const HUB = { x: 1250, y: 990 }, PLAZA = 86;
-  const curves = NODES.filter(n => n.id !== 'workshop').map(pathPts);
-  const strokeAll = (w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; for (const [a, c, b] of curves) { g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(c.x, c.y, b.x, b.y); g.stroke(); } };
-  const plaza = (r, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(HUB.x, HUB.y, r, r * 0.72, 0, 0, TAU); g.fill(); };
-  // 1) ink outline of the whole network
-  strokeAll(58, INK); plaza(PLAZA + 5, INK);
-  // 2) dirt
-  strokeAll(48, '#c9a46a'); plaza(PLAZA, '#c9a46a');
-  // 3) lighter worn centre
-  strokeAll(30, '#dcbb80'); plaza(PLAZA - 14, '#dcbb80');
-  // plaza paving: rings of cobbles and a little compass star in the middle
-  for (let ring = 1; ring <= 3; ring++) {
-    const rr = ring * 22, n = ring * 9;
-    for (let i = 0; i < n; i++) { const a = i / n * TAU + ring; const sx = HUB.x + Math.cos(a) * rr, sy = HUB.y + Math.sin(a) * rr * 0.72; g.fillStyle = ring % 2 ? '#c9b08a' : '#bfa47a'; g.strokeStyle = 'rgba(27,18,9,.4)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(sx, sy, 8, 5, a, 0, TAU); g.fill(); g.stroke(); }
+  // ---- cobblestone paths: all outlines first, then dirt, so crossings stay clean; a plaza at every island's hub ----
+  const PLAZA = 86;
+  const strokeAll = (w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; for (const [a, c, b] of PATHS) { g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(c.x, c.y, b.x, b.y); g.stroke(); } };
+  const plazas = (r, col) => { g.fillStyle = col; for (const il of ISLANDS) { g.beginPath(); g.ellipse(il.hub.x, il.hub.y, r, r * 0.72, 0, 0, TAU); g.fill(); } };
+  strokeAll(58, INK); plazas(PLAZA + 5, INK);
+  strokeAll(48, '#c9a46a'); plazas(PLAZA, '#c9a46a');
+  strokeAll(30, '#dcbb80'); plazas(PLAZA - 14, '#dcbb80');
+  for (const il of ISLANDS) {
+    for (let ring = 1; ring <= 3; ring++) { const rr = ring * 22, n = ring * 9; for (let i = 0; i < n; i++) { const a = i / n * TAU + ring; const sx = il.hub.x + Math.cos(a) * rr, sy = il.hub.y + Math.sin(a) * rr * 0.72; g.fillStyle = ring % 2 ? '#c9b08a' : '#bfa47a'; g.strokeStyle = 'rgba(27,18,9,.4)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(sx, sy, 8, 5, a, 0, TAU); g.fill(); g.stroke(); } }
+    g.save(); g.translate(il.hub.x, il.hub.y); g.scale(1, 0.72); g.fillStyle = '#c8323a'; g.strokeStyle = INK; g.lineWidth = 2;
+    g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 6 : 16; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); g.restore();
   }
-  g.save(); g.translate(HUB.x, HUB.y); g.scale(1, 0.72);
-  g.fillStyle = '#c8323a'; g.strokeStyle = INK; g.lineWidth = 2;
-  g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 6 : 16; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke();
-  g.restore();
-  // 4) edge stones, skipped wherever they would sit on another path or in the plaza
-  const onOtherPath = (x, y, self) => curves.some((cv, idx) => { if (idx === self) return false; const [a, c, b] = cv; for (let k = 0; k <= 1; k += 0.02) { const q = qpt(a, c, b, k); if ((q.x - x) ** 2 + (q.y - y) ** 2 < 27 * 27) return true; } return false; });
-  curves.forEach(([a, c, b], idx) => {
+  const inPlaza = (x, y) => ISLANDS.some(il => ((x - il.hub.x) / (PLAZA + 8)) ** 2 + ((y - il.hub.y) / ((PLAZA + 8) * 0.72)) ** 2 < 1);
+  const onOtherPath = (x, y, self) => PATHS.some((cv, idx) => { if (idx === self) return false; const [a, c, b] = cv; for (let k = 0; k <= 1; k += 0.02) { const q = qpt(a, c, b, k); if ((q.x - x) ** 2 + (q.y - y) ** 2 < 27 * 27) return true; } return false; });
+  PATHS.forEach(([a, c, b], idx) => {
     for (let k = 0.03; k < 1; k += 0.022) {
       const q = qpt(a, c, b, k), q2 = qpt(a, c, b, Math.min(1, k + 0.01)), ang = Math.atan2(q2.y - q.y, q2.x - q.x);
       for (const side of [-1, 1]) {
         const sx = q.x + Math.cos(ang + Math.PI / 2) * 20 * side, sy = q.y + Math.sin(ang + Math.PI / 2) * 20 * side;
-        if (((sx - HUB.x) / (PLAZA + 8)) ** 2 + ((sy - HUB.y) / ((PLAZA + 8) * 0.72)) ** 2 < 1) continue;
-        if (onOtherPath(sx, sy, idx)) continue;
+        if (inPlaza(sx, sy) || onOtherPath(sx, sy, idx) || !inBlobs(LAND, sx, sy, 0.97)) continue;
         g.fillStyle = '#b9a27a'; g.strokeStyle = 'rgba(27,18,9,.55)'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(sx, sy, 6, 4, ang, 0, TAU); g.fill(); g.stroke();
       }
     }
   });
   // the dock under the ship
   g.fillStyle = '#8a5a30'; g.strokeStyle = INK; g.lineWidth = 4;
-  g.beginPath(); g.rect(2040, 1350, 120, 40); g.fill(); g.stroke();
-  for (let x = 2050; x < 2160; x += 18) { g.beginPath(); g.moveTo(x, 1350); g.lineTo(x, 1390); g.stroke(); }
+  g.beginPath(); g.rect(1340, 1710, 120, 40); g.fill(); g.stroke();
+  for (let x = 1350; x < 1460; x += 18) { g.beginPath(); g.moveTo(x, 1710); g.lineTo(x, 1750); g.stroke(); }
 }
 // ---- animated scenery drawn on top of the map ----
 const BOATS = [{ a: 0.4, sp: 0.03, col: '#c8323a' }, { a: 3.4, sp: -0.025, col: '#2f5e9e' }];
@@ -224,7 +256,7 @@ function drawWorldProp(p, t) {
 }
 function drawWorldLife(t) {
   // sailboats circling the island
-  for (const b of BOATS) { const a = b.a + t * b.sp, x = 1300 + Math.cos(a) * 1230, y = 860 + Math.sin(a) * 800; if (!onLand(x, y, 1.15)) drawSailboat(x, y, b.col, t, Math.sign(-Math.sin(a) * b.sp) || 1); }
+  for (const b of BOATS) { const a = b.a + t * b.sp, x = 1700 + Math.cos(a) * 1640, y = 1100 + Math.sin(a) * 1030; if (!onLand(x, y, 1.15)) drawSailboat(x, y, b.col, t, Math.sign(-Math.sin(a) * b.sp) || 1); }
   // a duck on the pond
   if (POND) { const a = t * 0.4, dx = POND.x + Math.cos(a) * POND.r * 0.55, dy = POND.y + Math.sin(a) * POND.r * 0.3; ctx.save(); ctx.translate(dx, dy); ctx.scale(-Math.sign(Math.sin(a)) || 1, 1); ell(0, 0, 14, 8, '#fbf7ee', 2.5); ell(9, -8, 6, 6, '#fbf7ee', 2.5); shape(() => { ctx.moveTo(14, -8); ctx.lineTo(21, -6); ctx.lineTo(14, -4); ctx.closePath(); }, '#f19a2a', 1.5); ell(10, -9, 1.5, 1.5, INK, 0); ctx.restore(); }
   // butterflies over the flower beds
@@ -276,10 +308,11 @@ function drawBandstand(n, t) {
   ell(x, y - 34, 26, 26, '#c8323a', 4); ell(x, y - 34, 18, 18, '#fbf3e0', 3);
   if (Math.sin(t * 5) > 0.9) { ctx.font = `20px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText('♪', x + 50, y - 200 - (t * 40) % 30); }
 }
-function pathPts(n) { const a = { x: 1250, y: 990 }, b = { x: n.x, y: n.y + n.r * 0.6 }; return [a, { x: (a.x + b.x) / 2 + (b.y - a.y) * 0.15, y: (a.y + b.y) / 2 - (b.x - a.x) * 0.1 }, b]; }
+function pathPts(n) { const a = ISLANDS[Math.max(0, islandAt(n.x, n.y))].hub, b = { x: n.x, y: n.y + n.r * 0.6 }; return [a, { x: (a.x + b.x) / 2 + (b.y - a.y) * 0.15, y: (a.y + b.y) / 2 - (b.x - a.x) * 0.1 }, b]; }
 function qpt(a, c, b, k) { const u = 1 - k; return { x: u * u * a.x + 2 * u * k * c.x + k * k * b.x, y: u * u * a.y + 2 * u * k * c.y + k * k * b.y }; }
 function nearPath(x, y, d) {
-  for (const n of NODES) { if (n.id === 'workshop') continue; const [a, c, b] = pathPts(n); for (let k = 0; k <= 1; k += 0.04) { const q = qpt(a, c, b, k); if (Math.hypot(q.x - x, q.y - y) < d) return true; } }
+  for (const [a, c, b] of PATHS) for (let k = 0; k <= 1; k += 0.04) { const q = qpt(a, c, b, k); if (Math.hypot(q.x - x, q.y - y) < d) return true; }
+  for (const br of BRIDGES) if (segDist({ x, y }, br.a, br.b) < d + 30) return true;
   return false;
 }
 // player 2 trails a few steps behind player 1 on the island
@@ -332,6 +365,7 @@ function updateWorld(dt) {
   if (ax) w.facing = Math.sign(ax);
   if (ax || ay) { w.runT += dt; if (Math.random() < 0.06) partW(w.x - w.facing * 8, w.y); }
   followUpdate(dt);
+  wanderUpdate();
   // camera
   w.cam.x = lerp(w.cam.x, clamp(w.x - W / 2, 0, WW - W), Math.min(1, dt * 5));
   w.cam.y = lerp(w.cam.y, clamp(w.y - H / 2, 0, WH - H), Math.min(1, dt * 5));
@@ -377,6 +411,7 @@ function drawWorld(t) {
   drawWorldLife(t);
   for (const tr of TREES) items.push({ y: tr.y, d: () => drawTree(tr, t) });
   for (const pr of PROPS) items.push({ y: pr.y, d: () => drawWorldProp(pr, t) });
+  wanderItems(items, t);
   for (const n of NODES) items.push({ y: n.y, d: () => {
     const locked = n.boss && !isUnlocked(n.boss);
     if (locked) { ctx.save(); ctx.filter = 'grayscale(1) brightness(0.75)'; n.draw(n, t); ctx.restore(); drawPadlock(n.x, n.y - n.r * 0.7, t); }
@@ -394,6 +429,8 @@ function drawWorld(t) {
   items.push({ y: w.y, d: () => walker(w.x, w.y, w.facing, w.vx, S.chars[0]) });
   (w.followers || []).forEach((f, k) => items.push({ y: f.y, d: () => walker(f.x, f.y, f.facing, f.vx, S.chars[k + 1]) }));
   items.sort((a, b) => a.y - b.y).forEach(i => i.d());
+  drawBridgeGates(t);
+  drawIslandFog(t);
   drawGulls(t);
   for (const p of P) if (!p.world) p.t = p.life;
   drawParts();
@@ -414,7 +451,7 @@ function drawWorld(t) {
   ctx.restore();
   // HUD
   rrect(18, 16, 330, 58, 10, PAPER, 4);
-  outlinedText('CURTAIN CALL ISLE', 183, 38, 26, '#c8323a', 'center', FONT_D, 0.01);
+  outlinedText(islandName(Math.max(0, islandAt(w.x, w.y))).toUpperCase(), 183, 38, 24, '#c8323a', 'center', FONT_D, 0.01, 310);
   const cleared = ACT_ORDER.filter(k => save.cleared[k]).length;
   ctx.font = `16px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText(`Acts cleared: ${cleared} / ${ACT_ORDER.length}`, 183, 62);
   rrect(360, 16, 120, 58, 10, PAPER, 4); drawCoin(392, 45, 15, t); outlinedText('× ' + save.coins, 414, 46, 26, INK, 'left', FONT_D, 0.01);
@@ -503,7 +540,8 @@ function drawMiniMap() {
   const mx = W - 190, my = 16, s = 170 / WW;
   rrect(mx - 6, my - 6, WW * s + 12, WH * s + 12, 8, 'rgba(243,227,195,.85)', 3);
   ctx.fillStyle = '#4f8f99'; ctx.fillRect(mx, my, WW * s, WH * s);
-  ctx.fillStyle = '#9cbf6a'; for (const [cx, cy, rx, ry] of LAND) { ctx.beginPath(); ctx.ellipse(mx + cx * s, my + cy * s, rx * s, ry * s, 0, 0, TAU); ctx.fill(); }
+  ISLANDS.forEach((il, i) => { ctx.fillStyle = islandOpen(i) ? il.grass : '#5a5466'; for (const [cx, cy, rx, ry] of il.blobs) { ctx.beginPath(); ctx.ellipse(mx + cx * s, my + cy * s, rx * s, ry * s, 0, 0, TAU); ctx.fill(); } });
+  for (const br of BRIDGES) { ctx.strokeStyle = bridgeOpen(br) ? '#a8703a' : '#3a3346'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mx + br.a.x * s, my + br.a.y * s); ctx.lineTo(mx + br.b.x * s, my + br.b.y * s); ctx.stroke(); }
   for (const n of NODES) { ctx.fillStyle = n.boss ? (save.beaten[n.boss] ? '#ffe066' : '#c8323a') : '#fbf7ee'; ctx.beginPath(); ctx.arc(mx + n.x * s, my + n.y * s, 4, 0, TAU); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke(); }
   ctx.fillStyle = '#ff9a1f'; ctx.beginPath(); ctx.arc(mx + W_ST.x * s, my + W_ST.y * s, 4 + Math.sin(T * 8), 0, TAU); ctx.fill(); ctx.stroke();
 }
@@ -526,6 +564,18 @@ function worldAutoWalk(dt) {
 function drawTree(tr, t) {
   const sway = Math.sin(t * 1.5 + tr.ph) * 3;
   ell(tr.x, tr.y + 4, tr.r * 0.8, tr.r * 0.25, 'rgba(0,0,0,.22)', 0);
+  if (tr.kind === 'lolly') {
+    rrect(tr.x - 5, tr.y - tr.r * 1.6, 10, tr.r * 1.6, 4, '#fbf7ee', 3);
+    const cx = tr.x + sway * 0.4, cy = tr.y - tr.r * 1.7, cols = ['#c8323a', '#f1c94a', '#9c7bb5', '#7ec8ff'];
+    ell(cx, cy, tr.r * 0.75, tr.r * 0.75, cols[Math.floor(tr.tone * 4)], 4);
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 4; ctx.beginPath(); for (let k = 0; k < 40; k++) { const a = k * 0.45 + t * 0.5, rr = k / 40 * tr.r * 0.65; k ? ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : ctx.moveTo(cx, cy); } ctx.stroke();
+    return;
+  }
+  if (tr.kind === 'dead') {
+    ctx.strokeStyle = INK; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tr.x, tr.y); ctx.lineTo(tr.x + sway * 0.3, tr.y - tr.r * 1.5); ctx.moveTo(tr.x, tr.y - tr.r * 0.8); ctx.lineTo(tr.x - tr.r * 0.6, tr.y - tr.r * 1.3); ctx.moveTo(tr.x, tr.y - tr.r * 1.1); ctx.lineTo(tr.x + tr.r * 0.6, tr.y - tr.r * 1.6); ctx.stroke();
+    ctx.strokeStyle = '#6f6a62'; ctx.lineWidth = 6; ctx.stroke();
+    return;
+  }
   if (tr.kind === 'bush') {
     ell(tr.x + sway * 0.3, tr.y - tr.r * 0.45, tr.r * 0.9, tr.r * 0.55, tr.tone < 0.5 ? '#5e9a45' : '#6aa14d', 4);
     ell(tr.x - tr.r * 0.3, tr.y - tr.r * 0.6, tr.r * 0.4, tr.r * 0.22, 'rgba(255,255,255,.18)', 0);
@@ -660,4 +710,43 @@ function drawPostie(n, t) {
   ctx.save(); ctx.translate(x + 24, y - 66); ctx.rotate(flap); ctx.fillStyle = '#c8323a'; ctx.fillRect(0, -2, 6, 22); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(0, -2, 6, 22); ctx.restore();
   pieEye(x - 8, y - 58, 4.5, 6, 0, 0, { lw: 2 }); pieEye(x + 8, y - 58, 4.5, 6, 0, 0, { lw: 2 });
   ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 10, y - 44); ctx.lineTo(x + 10, y - 44); ctx.stroke();
+}
+// ---- bridges: a closed gate until the island before is cleared ----
+function drawBridgeGates(t) {
+  for (const br of BRIDGES) {
+    const open = bridgeOpen(br), ang = Math.atan2(br.b.y - br.a.y, br.b.x - br.a.x);
+    const gx = br.a.x + Math.cos(ang) * 60, gy = br.a.y + Math.sin(ang) * 60, nx = Math.cos(ang + Math.PI / 2), ny = Math.sin(ang + Math.PI / 2);
+    const posts = [-1, 1].map(s => ({ x: gx + nx * 40 * s, y: gy + ny * 40 * s }));
+    if (!open) {
+      for (const hgt of [22, 46]) { ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(posts[0].x, posts[0].y - hgt); ctx.lineTo(posts[1].x, posts[1].y - hgt); ctx.stroke(); ctx.strokeStyle = '#c8323a'; ctx.lineWidth = 6; ctx.stroke(); }
+    }
+    for (const p of posts) { rrect(p.x - 8, p.y - 70, 16, 74, 4, '#7a4a26', 3.5); ell(p.x, p.y - 72, 10, 10, '#d9ad45', 3); }
+    if (!open) {
+      drawPadlock(gx, gy - 92, t);
+      if (Math.hypot(W_ST.x - gx, W_ST.y - gy) < 260) { rrect(gx - 170, gy + 14, 340, 44, 8, PAPER, 3); ctx.font = `14px ${FONT_D}`; ctx.fillStyle = '#c8323a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Bridge to ' + islandName(br.to), gx, gy + 28, 320); ctx.font = `12px ${FONT_B}`; ctx.fillStyle = INK; ctx.fillText('Opens when every act on ' + islandName(br.from) + ' is cleared', gx, gy + 46, 320); }
+    } else {
+      const p = posts[1], fl = Math.sin(t * 5) * 5;
+      ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x, p.y - 70); ctx.lineTo(p.x, p.y - 110); ctx.stroke();
+      shape(() => { ctx.moveTo(p.x, p.y - 110); ctx.quadraticCurveTo(p.x + 18, p.y - 104 + fl, p.x + 34, p.y - 98); ctx.lineTo(p.x, p.y - 88); ctx.closePath(); }, '#7fbf5a', 2.5);
+    }
+  }
+}
+// ---- islands that are still locked sit under a stormy mist ----
+function drawIslandFog(t) {
+  ISLANDS.forEach((il, i) => {
+    if (islandOpen(i)) return;
+    ctx.save();
+    landPath(ctx, 1.08, il.blobs); ctx.fillStyle = 'rgba(32,26,48,.58)'; ctx.fill();
+    ctx.clip();
+    ctx.globalAlpha = 0.25;
+    for (let k = 0; k < 10; k++) { const [cx, cy, rx, ry] = il.blobs[k % il.blobs.length]; const x = cx + Math.sin(t * 0.2 + k * 1.7) * rx * 0.8, y = cy + Math.cos(t * 0.15 + k) * ry * 0.6; ell(x, y, 160, 60, '#c9cfe0', 0); }
+    ctx.restore();
+    const h = il.hub;
+    rrect(h.x - 230, h.y - 170, 460, 84, 14, PAPER, 5);
+    outlinedText('LOCKED: ' + islandName(i).toUpperCase(), h.x, h.y - 142, 26, '#c8323a', 'center', FONT_D, 0.01, 440);
+    ctx.font = `15px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const prev = ISLAND_ACTS[i - 1], left = prev.acts.filter(k => !save.cleared[k]).length;
+    ctx.fillText('Clear every act on ' + prev.name + ' to open the bridge (' + left + ' left)', h.x, h.y - 108, 440);
+    drawPadlock(h.x, h.y - 30, t);
+  });
 }

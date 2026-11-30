@@ -66,5 +66,6 @@ function drawStarPicker(t) {
   const kit = KITS[c];
   ctx.fillStyle = INK; ctx.fillText('Attacks: ' + kit.attack + ' / ' + kit.alt.name, dx + dw / 2, 566, w);
   ctx.fillText('EX: ' + kit.ex + '  ·  Super: ' + kit.sup, dx + dw / 2, 586, w);
-  ctx.fillStyle = '#5a3a1a'; ctx.fillText(btn('ok') + ' choose · ' + btn('back') + ' close', dx + dw / 2, 610, w);
+  ctx.fillStyle = levelOf(c) >= MAX_LEVEL ? '#2f6e3a' : '#7a6a50'; ctx.fillText(talentLine(c), dx + dw / 2, 604, w);
+  ctx.fillStyle = '#5a3a1a'; ctx.fillText(btn('ok') + ' choose · ' + btn('back') + ' close', dx + dw / 2, 622, w);
 }
