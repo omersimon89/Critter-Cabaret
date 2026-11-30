@@ -215,6 +215,7 @@ function drawTitle(t) {
   const blink = Math.floor(t * 2) % 2;
   if (blink) outlinedText(lastDevice === 'touch' ? 'TAP TO BEGIN' : lastDevice === 'pad' ? 'PRESS ' + btn('ok') + ' TO BEGIN' : 'PRESS ENTER OR Z TO BEGIN', W / 2, 650, 28, '#ffe066', 'center', FONT_B, 5);
   outlinedText('An original rubber-hose run & gun  ·  online co-op for up to 3  ·  keyboard, PlayStation, Xbox or phone', W / 2, 694, 18, PAPER, 'center', FONT_B, 4);
+  outlinedText('v' + (window.GAME_VERSION || '?'), W - 20, 26, 16, PAPER, 'right', FONT_B, 4);
   hit(0, 0, W, H, () => goSlots());
 }
 function drawDancer(char, x, y, s, t, face) {
@@ -249,6 +250,7 @@ function drawMenu(t) {
   rrect(W / 2 - 300, 30, 600, 110, 16, '#2a1608', 6);
   for (let i = 0; i < 26; i++) { const on = (Math.floor(t * 6) + i) % 3 === 0; const x = W / 2 - 280 + (i % 13) * 46.5, y = i < 13 ? 44 : 126; ell(x, y, 6, 6, on ? '#ffe9a8' : '#7a5a2a', 2); }
   outlinedText('CRITTER CABARET', W / 2, 85, 54, '#ffe066');
+  outlinedText('v' + (window.GAME_VERSION || '?'), W - 20, 22, 14, PAPER, 'right', FONT_B, 3);
   drawDancer('panda', 190, 560, 1.8, t, 1);
   drawDancer('elephant', 330, 640, 1.5, t + 0.7, 1);
   drawDancer('fox', W - 190, 560, 1.8, t + 0.4, -1);
