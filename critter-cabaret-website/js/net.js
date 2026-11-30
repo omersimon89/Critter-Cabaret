@@ -1,0 +1,279 @@
+// ===== Critter Cabaret — online co-op for up to 3 players on separate devices =====
+// The host runs the whole game. Each guest sends its button presses and draws the snapshots the host streams back.
+// Connection: WebRTC peer-to-peer via the free public PeerJS service (needs internet on every device).
+'use strict';
+const NET = { role: null, peer: null, conn: null, guests: [], connected: false, status: '', code: '', me: 1,
+  lastSend: 0, snap: null, sfxQ: [], localCount: {}, bossObj: null, bossType: null, lastPk: '' };
+const CODE_ABC = 'BCEFGHJKLMNPQRTUVXYZ';
+const MAX_GUESTS = 2;
+const codeToId = c => 'critter-cabaret-room-' + c.toLowerCase();
+
+// every sound the host plays is queued so the guests hear it too
+for (const k of Object.keys(sfx)) { const f = sfx[k]; sfx[k] = function () { if (NET.role === 'host' && NET.guests.length && NET.sfxQ.length < 30) NET.sfxQ.push(k); return f.apply(this, arguments); }; }
+
+function loadPeer(cb) {
+  if (window.Peer) return cb();
+  NET.status = 'Loading the online library...';
+  const s = document.createElement('script');
+  s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+  s.onload = cb;
+  s.onerror = () => { NET.status = 'Could not load the online library. Check the internet connection.'; };
+  document.head.appendChild(s);
+}
+function netReset() {
+  for (const g of NET.guests) { try { g.conn.close(); } catch (e) {} }
+  try { if (NET.conn) NET.conn.close(); } catch (e) {}
+  try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
+  Object.assign(NET, { role: null, peer: null, conn: null, guests: [], connected: false, code: '', snap: null, localCount: {}, lastPk: '' });
+  NET_HOST = false;
+}
+// give the connected guests player slots 2 and 3, in join order
+function netReslot() {
+  if (NET.role !== 'host') return;
+  NET.guests = NET.guests.filter(g => !g.gone);
+  NET.guests.forEach((g, i) => { g.slot = i + 1; g.seen = Object.assign({}, g.count); });
+  NET_HOST = NET.guests.length > 0;
+  NP = 1 + NET.guests.length;
+  S.chars = [S.onlineChar, ...NET.guests.map(g => g.char)];
+  S.levels = [levelOf(S.onlineChar), ...NET.guests.map(g => g.level || 1)];
+}
+function hostGame() {
+  netReset();
+  NET.role = 'host';
+  NET.code = Array.from({ length: 4 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
+  NET.status = 'Opening a room...';
+  NP = 1;
+  loadPeer(() => {
+    const peer = new Peer(codeToId(NET.code)); NET.peer = peer;
+    peer.on('open', () => { NET.status = 'Room is open! Tell your friends this code:'; });
+    peer.on('connection', conn => {
+      const gst = { conn, slot: 0, char: 'turtle', held: {}, count: {}, seen: {}, gone: false };
+      conn.on('data', d => {
+        if (d.t === 'hello') {
+          if (NET.guests.length >= MAX_GUESTS) { try { conn.send({ t: 'full' }); } catch (e) {} setTimeout(() => conn.close(), 300); return; }
+          gst.char = CHARS[d.char] ? d.char : 'turtle'; gst.level = clamp(d.level | 0, 1, MAX_LEVEL);
+          NET.guests.push(gst);
+          // mid-fight joiners wait for the next fight; otherwise they join right away
+          if (!(game && ['fight', 'pause', 'deathcard'].includes(S.mode))) netReslot();
+          sfx.ok();
+          part({ type: 'text', text: CHARS[gst.char].name.toUpperCase() + ' JOINED!', x: W / 2, y: 140, size: 30, color: '#ffe066', life: 2 });
+        } else if (d.t === 'in') { gst.held = d.h || {}; gst.count = d.c || {}; }
+        else if (d.t === 'char' && CHARS[d.char]) {
+          gst.char = d.char; gst.level = clamp(d.level | 0, 1, MAX_LEVEL);
+          if (game && ['fight', 'pause', 'deathcard'].includes(S.mode) && game.players[gst.slot]) { game.players[gst.slot].char = d.char; game.players[gst.slot].level = gst.level; } else netReslot();
+          toast(CHARS[d.char].name + ' joins the troupe!');
+        }
+      });
+      const left = () => {
+        if (gst.gone) return; gst.gone = true;
+        if (game && game.players[gst.slot] && ['fight', 'pause', 'deathcard'].includes(S.mode)) { const p = game.players[gst.slot]; p.dead = true; p.deadT = 99; game.hz = game.hz.filter(o => o.who !== p); }
+        else netReslot();
+        part({ type: 'text', text: 'A PLAYER LEFT', x: W / 2, y: 140, size: 30, color: '#ffe066', life: 2 });
+      };
+      conn.on('close', left);
+      conn.on('error', left);
+    });
+    peer.on('error', e => { NET.status = e.type === 'unavailable-id' ? 'That room code is taken. Try hosting again.' : 'Connection problem: ' + e.type; });
+  });
+}
+function joinGame(code) {
+  netReset();
+  NET.role = 'guest'; NET.code = code;
+  NET.status = 'Looking for room ' + code + '...';
+  loadPeer(() => {
+    const peer = new Peer(); NET.peer = peer;
+    peer.on('open', () => {
+      const conn = peer.connect(codeToId(code), { reliable: true }); NET.conn = conn;
+      conn.on('open', () => { NET.connected = true; conn.send({ t: 'hello', char: S.onlineChar, level: levelOf(S.onlineChar) }); NET.status = 'Connected!'; S.mode = 'netguest'; S.fade = 1; });
+      conn.on('data', d => { if (d.t === 's') NET.snap = d; else if (d.t === 'full') { netReset(); S.mode = 'online'; NET.status = 'That room is full (3 players max).'; } });
+      const lost = () => { if (NET.role !== 'guest') return; netReset(); S.mode = 'online'; S.onlineSel = 3; NET.status = 'The host closed the game.'; };
+      conn.on('close', lost);
+      conn.on('error', lost);
+    });
+    peer.on('error', e => { NET.status = e.type === 'peer-unavailable' ? 'No open room with code ' + code + '.' : 'Connection problem: ' + e.type; NET.role = null; });
+  });
+}
+// host: guests' buttons come from the network instead of the keyboard
+function netHostInput() {
+  if (NET.role !== 'host') return;
+  for (const g of NET.guests) {
+    if (!g.slot || g.gone) continue;
+    const pi = PI[g.slot]; pi.h = g.held; pi.p = {};
+    for (const a in ACT) { const c = g.count[a] || 0; pi.p[a] = c > (g.seen[a] || 0); g.seen[a] = c; }
+  }
+}
+
+// ---------- snapshots ----------
+function plain(o) {
+  const r = {};
+  for (const k in o) {
+    const v = o[k], ty = typeof v;
+    if (ty === 'number') r[k] = Math.round(v * 100) / 100;
+    else if (ty === 'string' || ty === 'boolean') r[k] = v;
+    else if (Array.isArray(v) && v.length < 8 && v.every(x => typeof x !== 'object')) r[k] = v;
+  }
+  return r;
+}
+function netTick() {
+  if (NET.role !== 'host' || !NET.guests.length) return;
+  const now = performance.now();
+  if (now - NET.lastSend < 33) return;
+  NET.lastSend = now;
+  const s = { t: 's', m: S.mode, music: Music.curName, sfx: NET.sfxQ.splice(0), chars: S.chars, np: NP };
+  if (game && ['fight', 'pause', 'deathcard'].includes(S.mode)) {
+    const g = game;
+    s.g = { pvp: !!g.pvp, flight: !!g.flight, scroll: g.scroll ? { camX: g.scroll.camX, len: g.scroll.len, gaps: g.scroll.gaps, arenaX: g.scroll.arenaX, locked: g.scroll.locked, spec: { theme: g.scroll.spec.theme } } : null, failText: g.failText || null,
+      type: g.type, diff: g.diff, state: g.state, stT: g.stT, time: g.time, shake: g.shake, flashT: g.flashT, parries: g.parries,
+      players: g.players.map(p => Object.assign(plain(p), { beam: p.beam ? plain(p.beam) : null })), boss: plain(g.boss),
+      hz: g.hz.map(plain), bl: g.bullets.map(plain), plats: g.plats.map(plain) };
+  }
+  if (S.mode === 'world') {
+    const w = W_ST;
+    s.w = { x: w.x, y: w.y, facing: w.facing, vx: w.vx, runT: w.runT, followers: (w.followers || []).map(plain), cam: plain(w.cam), menu: S.menu, pickType: S.pickType, diffSel: S.diffSel,
+      near: w.near ? (w.near.id || w.near.name) : null, dialog: w.dialog ? { name: w.dialog.name, line: w.dialog.lines[w.dialog.i] } : null };
+    s.prog = { cleared: save.cleared, beaten: save.beaten, coins: save.coins, coinsGot: save.coinsGot };
+  }
+  if (S.mode === 'results' && S.results) {
+    const R = S.results, g = R.g;
+    if (R.pvp) s.r = { pvp: true, winner: R.winner, t: R.t };
+    else s.r = { xpAmt: R.xp ? R.xp.amt : 0, fid: R.fid || 0, gr: R.gr, isNew: R.isNew, t: R.t, coins: R.coins, g: { type: g.type, diff: g.diff, time: g.time, parries: g.parries, cardsUsed: g.cardsUsed, hp: g.players.map(p => p.hp), name: g.boss.name } };
+  }
+  for (const gst of NET.guests) { if (gst.gone) continue; s.me = gst.slot; try { gst.conn.send(s); } catch (e) {} }
+}
+
+// ---------- guest ----------
+function updateGuest(dt) {
+  if (S.picker) { updateStarPicker(); return; }
+  if (I.p.swap && NET.snap && NET.snap.m === 'world') { openStarPicker('guest'); return; }
+  if (I.p.pause) { netReset(); S.mode = 'online'; S.fade = 1; NET.status = 'You left the game.'; return; }
+  if (!NET.conn) return;
+  for (const a in ACT) if (I.p[a]) NET.localCount[a] = (NET.localCount[a] || 0) + 1;
+  const h = {}; for (const a of ['left', 'right', 'up', 'down', 'jump', 'shoot', 'dash', 'ex', 'lock', 'swap']) if (I.h[a]) h[a] = 1;
+  const pk = JSON.stringify(h) + JSON.stringify(NET.localCount), now = performance.now();
+  if (pk !== NET.lastPk || now - NET.lastSend > 200) { NET.lastPk = pk; NET.lastSend = now; try { NET.conn.send({ t: 'in', h, c: NET.localCount }); } catch (e) {} }
+  updParts(dt);
+  const s = NET.snap;
+  if (s) {
+    if (s.music && s.music !== Music.curName) Music.play(s.music);
+    if (!s.music && Music.curName) Music.stop();
+    for (const k of s.sfx || []) if (sfx[k]) sfx[k]();
+    s.sfx = [];
+  }
+}
+function withSaveView(prog, fn) {
+  const real = save;
+  save = Object.assign({}, real, prog || {});
+  try { fn(); } finally { save = real; }
+}
+function drawGuest(t) {
+  const s = NET.snap;
+  if (!s) { waitingCard(t, 'Connected! Waiting for the host...'); return; }
+  S.chars = s.chars || S.chars; NP = s.np || 2; NET.me = s.me || 1;
+  const m = s.m;
+  if (s.g && ['fight', 'pause', 'deathcard'].includes(m)) {
+    const G = s.g;
+    if (NET.bossType !== G.type) { const saved = game; game = null; NET.bossObj = BOSSES[G.type].make(1); game = saved; NET.bossType = G.type; }
+    Object.assign(NET.bossObj, G.boss);
+    const me = G.players[NET.me];
+    if (me && NET.myHp !== undefined && me.hp < NET.myHp) rumble(260, 0.9, 0.6);
+    NET.myHp = me ? me.hp : undefined;
+    game = { type: G.type, diff: G.diff, state: G.state, stT: G.stT, time: G.time, shake: G.shake, flashT: G.flashT, parries: G.parries, boss: NET.bossObj,
+      players: G.players, player: G.players[0], hz: G.hz, bullets: G.bl, plats: G.plats, freeze: 0, slow: 1, pvp: G.pvp, flight: G.flight, scroll: G.scroll, failText: G.failText };
+    drawFight(t);
+    if (!G.players[NET.me]) banner('You will join from the next fight!');
+    if (m === 'pause') banner('The host paused the game');
+    if (m === 'deathcard') banner('Snuffed out! The host picks Retry or Exit');
+  } else if (s.w && m === 'world') {
+    Object.assign(W_ST, { x: s.w.x, y: s.w.y, facing: s.w.facing, vx: s.w.vx, runT: s.w.runT, followers: s.w.followers, cam: s.w.cam, dialog: s.w.dialog ? { name: s.w.dialog.name, lines: [s.w.dialog.line], i: 0 } : null });
+    W_ST.near = [...NODES, ...NPCS].find(n => (n.id || n.name) === s.w.near) || null;
+    const menu = s.w.menu;
+    S.menu = null; S.pickType = s.w.pickType; S.diffSel = s.w.diffSel;
+    withSaveView(s.prog, () => drawWorld(t));
+    if (menu === 'diff') withSaveView(s.prog, () => drawDiffMenu(t));
+    if (menu === 'shop' || menu === 'load') banner('The host is shopping and changing gear');
+  } else if (s.r && m === 'results') {
+    const r = s.r;
+    if (r.pvp) { S.results = { pvp: true, winner: r.winner, t: r.t }; drawResults(t); uiHits = []; return; }
+    if (r.fid && r.xpAmt && NET.xpFid !== r.fid) { NET.xpFid = r.fid; NET.lastXp = giveXp(S.onlineChar, r.xpAmt); }
+    S.results = { xp: NET.xpFid === r.fid ? NET.lastXp : null, gr: r.gr, isNew: r.isNew, t: r.t, coins: r.coins, stamped: true, g: { type: r.g.type, diff: r.g.diff, time: r.g.time, parries: r.g.parries, cardsUsed: r.g.cardsUsed, players: r.g.hp.map(hp => ({ hp })), boss: { name: r.g.name } } };
+    drawResults(t);
+  } else if (m === 'ending') drawEnding(t);
+  else waitingCard(t, 'The host is in the menus. Hang tight!');
+  uiHits = []; // guests only watch the host's screens; their own clicks do nothing here
+  if (S.picker) drawStarPicker(t);
+  else if (m === 'world') outlinedText(btn('swap') + ': change your star', W / 2, H - 22, 16, PAPER, 'center', FONT_B, 4);
+  outlinedText(`ONLINE · YOU ARE PLAYER ${NET.me + 1} · Esc to leave`, W / 2, 18, 16, '#ffe066', 'center', FONT_B, 4);
+}
+function banner(text) { rrect(W / 2 - 300, 120, 600, 60, 12, PAPER, 5); outlinedText(text, W / 2, 151, 24, INK, 'center', FONT_D, 0.01, 560); }
+function waitingCard(t, text) {
+  sunburst(t, '#3b1a14', '#4c2219');
+  drawDancer(CHARS[S.onlineChar] ? S.onlineChar : 'panda', W / 2, 520, 2, t, 1);
+  rrect(W / 2 - 360, 120, 720, 120, 14, PAPER, 6);
+  outlinedText(text, W / 2, 180, 30, INK, 'center', FONT_D, 0.01, 680);
+}
+
+// ---------- online menu ----------
+function updateOnline() {
+  const rows = 5;
+  if (I.p.up && !(S.onlineSel === 3 && kd.KeyW)) { S.onlineSel = (S.onlineSel + rows - 1) % rows; sfx.sel(); }
+  if (I.p.down && !(S.onlineSel === 3 && kd.KeyS)) { S.onlineSel = (S.onlineSel + 1) % rows; sfx.sel(); }
+  if (S.onlineSel === 0 && (I.p.left || I.p.right)) cycleOnlineChar(I.p.right ? 1 : -1);
+  const go = S.onlineSel === 3 ? I.p.ok : (I.p.ok || I.p.jump);
+  if (go) onlineAct(S.onlineSel);
+  if (I.p.pause) { netReset(); NP = 1; S.mode = 'menu'; S.fade = 1; sfx.sel(); }
+}
+function cycleOnlineChar(dir) {
+  if (NET.role === 'host' && NET.guests.length) return; // locked once friends have joined
+  const own = ownedOrder(); const k = (own.indexOf(S.onlineChar) + dir + own.length) % own.length; S.onlineChar = own[k]; sfx.sel();
+}
+function onlineAct(i) {
+  if (i === 0) cycleOnlineChar(1);
+  else if (i === 1) {
+    if (NET.role === 'host' && NET.guests.length) { netReslot(); S.lastNode = 'workshop'; goMap(); }
+    else if (NET.role !== 'host') { sfx.ok(); hostGame(); }
+  }
+  else if (i === 2) { if (NET.role === 'host' && NET.guests.length) { netReslot(); sfx.ok(); startFight('arena', 1); } else { NET.status = 'PvP needs friends in your room: host a game and let them join first.'; sfx.sel(); } }
+  else if (i === 3) { if (S.joinCode.length === 4) { sfx.ok(); codeIn.blur(); joinGame(S.joinCode); } else { NET.status = IS_TOUCH ? 'Type the 4-letter room code on your keyboard.' : 'Type the 4-letter room code first.'; sfx.sel(); if (IS_TOUCH) { codeIn.value = S.joinCode; codeIn.focus(); } } }
+  else { netReset(); NP = 1; S.mode = 'menu'; S.fade = 1; sfx.sel(); }
+}
+// phones have no keyboard until a text box is focused: tapping JOIN focuses this hidden box
+const codeIn = document.getElementById('codein');
+codeIn.addEventListener('input', () => { S.joinCode = codeIn.value.toUpperCase().split('').filter(ch => CODE_ABC.includes(ch)).join('').slice(0, 4); codeIn.value = S.joinCode; if (S.joinCode.length === 4) { codeIn.blur(); sfx.ok(); joinGame(S.joinCode); } });
+addEventListener('keydown', e => {
+  if (document.activeElement === codeIn) return;
+  if (S.mode !== 'online' || S.onlineSel !== 3) return;
+  if (e.code === 'Backspace') { S.joinCode = S.joinCode.slice(0, -1); e.preventDefault(); return; }
+  const ch = e.key.length === 1 ? e.key.toUpperCase() : '';
+  if (CODE_ABC.includes(ch) && S.joinCode.length < 4) { S.joinCode += ch; sfx.sel(); }
+});
+function drawOnline(t) {
+  if (!owns(S.onlineChar)) S.onlineChar = 'panda';
+  sunburst(t, '#3b1a14', '#4c2219');
+  rrect(W / 2 - 420, 24, 840, 660, 14, PAPER, 6);
+  outlinedText('ONLINE CO-OP', W / 2, 70, 48, '#c8323a', 'center', FONT_D, 0.01);
+  ctx.font = `17px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'center';
+  ctx.fillText('Up to 3 players on separate devices. Everyone needs internet. One player hosts, the others join.', W / 2, 110);
+  const hosting = NET.role === 'host', ready = hosting && NET.guests.length;
+  const rows = ['YOUR STAR: ◀ ' + CHARS[S.onlineChar].name.toUpperCase() + ' ▶', ready ? 'START THE SHOW!' : hosting ? 'ROOM OPEN...' : 'HOST A GAME', ready ? 'PVP ARENA: BATTLE!' : 'PVP ARENA (needs friends)', 'JOIN: ' + (S.joinCode.padEnd(4, '_').split('').join(' ')), 'BACK'];
+  rows.forEach((l, i) => button(l, W / 2 - 230, 124 + i * 62, 460, 52, S.onlineSel === i, () => { S.onlineSel = i; onlineAct(i); }, 24));
+  drawDancer(S.onlineChar, W / 2 - 330, 290, 1.2, t, 1);
+  if (hosting && NET.code) {
+    rrect(W / 2 - 330, 440, 660, 220, 12, '#2a1608', 5);
+    ctx.font = `18px ${FONT_B}`; ctx.fillStyle = PAPER; ctx.fillText(NET.status, W / 2, 466);
+    outlinedText(NET.peer && NET.peer.open ? NET.code.split('').join(' ') : '. . .', W / 2, 516, 60, '#ffe066');
+    // the troupe so far
+    const troupe = [S.onlineChar, ...NET.guests.filter(g => !g.gone).map(g => g.char)];
+    for (let k = 0; k < 3; k++) {
+      const x = W / 2 - 200 + k * 200;
+      ctx.font = `15px ${FONT_B}`; ctx.fillStyle = PAPER; ctx.fillText(`PLAYER ${k + 1}`, x, 560);
+      if (troupe[k]) { drawHeroIcon(troupe[k], x, 590, t + k); ctx.fillText(CHARS[troupe[k]].name + (k === 0 ? ' (you)' : ''), x, 645); }
+      else ctx.fillText('waiting...', x, 600);
+    }
+  } else {
+    ctx.font = `18px ${FONT_B}`; ctx.fillStyle = INK;
+    ctx.fillText(NET.status || 'To join: pick JOIN, type the code your friend sees, then press Enter.', W / 2, 480, 780);
+    ctx.font = `15px ${FONT_B}`; ctx.fillStyle = '#5a3a1a';
+    ctx.fillText('The host walks the map and picks fights. Everyone fights together.', W / 2, 560, 780);
+    ctx.fillText('Friends can also join while the host is already on the island. A strict network may block the connection.', W / 2, 588, 780);
+  }
+}
