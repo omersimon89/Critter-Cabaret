@@ -231,6 +231,14 @@ const HE = {
   'Then I will butter you up first!': 'אז קודם אמרח עליך חמאה!', 'Ding! I am done. Well done, even. A little crispy, but done.': 'דינג! סיימתי. עשוי היטב, אפילו. קצת פריך, אבל מוכן.',
   'Your Majesty, I came to buzz in on the show!': 'הוד מלכותך, באתי לזמזם במופע!', 'You are the bee\'s knees, little star. My hive will dance for you.': 'אתה מדהים, כוכב קטן. הכוורת שלי תרקוד בשבילך.',
   'Jamboree Isle is cheering! Every act there is back with the Cabaret.': 'אי הג\'מבורי מריע! כל המופעים שם חזרו לקברט.',
+  'Two on one device: player 1 on keyboard and mouse, player 2 on a controller. Or play online, up to 3.': 'שניים במכשיר אחד: שחקן 1 עם מקלדת ועכבר, שחקן 2 עם שלט. או אונליין, עד 3.',
+  'Install app': 'התקנת אפליקציה', 'INSTALLED': 'מותקנת', 'The app is already installed': 'האפליקציה כבר מותקנת',
+  'Installed! Open Critter Cabaret from your home screen': 'הותקן! פתחו את קברט החיות ממסך הבית',
+  'On iPhone: tap Share, then Add to Home Screen': 'באייפון: לחצו שיתוף ואז "הוסף למסך הבית"', 'Open the browser menu and pick Install app': 'פתחו את תפריט הדפדפן ובחרו "התקנת אפליקציה"',
+  'Player 2 joined with the controller!': 'שחקן 2 הצטרף עם השלט!', 'Player 2 left': 'שחקן 2 יצא',
+  'Player 2: press ✕ or A on a controller to join (player 1 plays with the keyboard and mouse)': 'שחקן 2: לחצו ✕ או A בשלט כדי להצטרף (שחקן 1 משחק עם מקלדת ועכבר)',
+  'Controller: Left/Right star · Up/Down attack · ✕/A ready · ○/B leave': 'שלט: ימין/שמאל כוכב · למעלה/למטה התקפה · ✕/A מוכן · ○/B יציאה',
+  'Mouse: aim · left button attack · right button EX / super': 'עכבר: כיוון · כפתור שמאלי התקפה · כפתור ימני EX / סופר',
   // ---- secret code ----
   'Type the secret code': 'הקלידו את הקוד הסודי', 'ALL ISLANDS OPEN!': 'כל האיים פתוחים!', 'Islands are back to normal': 'האיים חזרו לרגיל', 'Wrong code': 'קוד שגוי', 'ALL ISLANDS': 'כל האיים',
   // ---- story ----

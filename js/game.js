@@ -162,6 +162,12 @@ function drawFight(t) {
   ctx.restore();
   if (g.flashT > 0) { ctx.fillStyle = `rgba(255,250,230,${g.flashT * 2})`; ctx.fillRect(0, 0, W, H); }
   drawHUD(g, t);
+  // a crosshair where the mouse is aiming
+  const ma = PI[0].mouseAim;
+  if (ma && g.state === 'fight') {
+    ctx.save(); ctx.translate(ma.x, ma.y); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); for (const [a, b] of [[-24, -8], [8, 24]]) { ctx.moveTo(a, 0); ctx.lineTo(b, 0); ctx.moveTo(0, a); ctx.lineTo(0, b); } ctx.stroke();
+    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+  }
   // announcer
   if (g.state === 'intro') {
     const k = g.stT;
@@ -227,15 +233,16 @@ function drawDancer(char, x, y, s, t, face) {
 
 // ---------- main menu ----------
 const MENU_ITEMS = ['PLAY', 'ONLINE CO-OP', 'LEADERBOARD', 'SAVE SLOTS', 'SETTINGS', 'CONTROLS', 'FULL SCREEN'];
-function goMenu() { S.mode = 'menu'; S.menuSel = S.menuSel || 0; S.fade = 1; sfx.ok(); if (Music.curName !== 'title') Music.play('title'); }
+function goMenu() { if (S.local2) { S.local2 = false; NP = 1; } S.mode = 'menu'; S.menuSel = S.menuSel || 0; S.fade = 1; sfx.ok(); if (Music.curName !== 'title') Music.play('title'); }
 function menuAct(i) {
   sfx.ok();
   if (i === 0) {
     if (typeof NET !== 'undefined' && NET.role) netReset();
-    NP = 1; S.mode = 'select'; S.fade = 1; S.selReady = [false, true, true];
+    // a second player may join on this device with a controller, if player 1 uses the keyboard and mouse
+    NP = 1; S.local2 = false; S.selDev = lastDevice === 'pad' ? 'pad' : lastDevice === 'touch' ? 'touch' : 'kb'; S.mode = 'select'; S.fade = 1; S.selReady = [false, true, true];
     if (!S.chars || !CHARS[S.chars[0]] || !owns(S.chars[0])) S.chars = ['panda'];
   }
-  else if (i === 1) { S.mode = 'online'; S.fade = 1; S.onlineSel = 0; S.joinCode = ''; if (!CHARS[S.onlineChar]) S.onlineChar = 'panda'; }
+  else if (i === 1) { S.local2 = false; S.mode = 'online'; S.fade = 1; S.onlineSel = 0; S.joinCode = ''; if (!CHARS[S.onlineChar]) S.onlineChar = 'panda'; }
   else if (i === 2) goBoard('menu');
   else if (i === 3) goSlots();
   else if (i === 4) goSettings('menu');
@@ -273,12 +280,21 @@ const SELECT_KEYS = ['A/D star · W/S attack · G ready · H back', '◀/▶ sta
 function stepChar(i, dir) { const own = ownedOrder(); let k = own.indexOf(S.chars[i]); k = (k + dir + own.length) % own.length; S.chars[i] = own[k]; sfx.sel(); }
 function updateSelect() {
   S.attack = S.attack || [0, 0, 0];
+  // player 2 joins by pressing a button on a controller (player 1 stays on the keyboard and mouse)
+  if (!S.local2 && padIsP2() && (PI[1].p.jump || PI[1].p.ok || PI[1].p.pause)) {
+    S.local2 = true; NP = 2; S.chars = [S.chars[0], ownedOrder().find(c => c !== S.chars[0]) || S.chars[0]];
+    S.selReady = [S.selReady[0], false, true]; sfx.ok(); toast('Player 2 joined with the controller!'); return;
+  }
   for (let i = 0; i < NP; i++) {
     const inp = PI[i];
     if (!S.selReady[i] && (inp.p.left || inp.p.right)) stepChar(i, inp.p.right ? 1 : -1);
     if (!S.selReady[i] && (inp.p.up || inp.p.down)) { S.attack[i] ^= 1; sfx.sel(); }
     if (inp.p.jump || inp.p.ok || (i === 0 && I.p.ok)) { if (!S.selReady[i]) { S.selReady[i] = true; sfx.ok(); } }
-    if (inp.p.dash || inp.p.pause) { if (S.selReady[i]) { S.selReady[i] = false; sfx.sel(); } else if (i === 0) { S.mode = 'menu'; S.fade = 1; sfx.sel(); return; } }
+    if (inp.p.dash || inp.p.pause) {
+      if (S.selReady[i]) { S.selReady[i] = false; sfx.sel(); }
+      else if (i === 0) { S.local2 = false; NP = 1; S.mode = 'menu'; S.fade = 1; sfx.sel(); return; }
+      else if (i === 1 && S.local2) { S.local2 = false; NP = 1; S.chars = [S.chars[0]]; S.selReady = [S.selReady[0], true, true]; sfx.sel(); toast('Player 2 left'); return; }
+    }
   }
   if (S.selReady.every(Boolean)) { S.lastNode = 'workshop'; if (!save.tutDone && !save.tutOffered && NP === 1) { save.tutOffered = true; persist(); startFight('tut', 1); } else goMap(); }
 }
@@ -330,11 +346,12 @@ function drawSelect(t) {
     ctx.fillStyle = levelOf(c) >= MAX_LEVEL ? '#2f6e3a' : '#7a6a50'; ctx.fillText(talentLine(c), cx, 586, wide);
     if (ready) { ctx.save(); ctx.translate(cx + ih - 70, 160); ctx.rotate(0.25); rrect(-70, -24, 140, 48, 8, '#ffe066', 5); outlinedText('READY!', 0, 2, 28, '#c8323a', 'center', FONT_D, 0.01); ctx.restore(); }
     else button('READY', cx - 80, 594, 160, 34, false, () => { S.selReady[i] = true; sfx.ok(); }, 20);
-    const keys = 'Left/Right star · Up/Down attack · ' + btn('jump') + ' ready · ' + btn('back') + ' back';
+    const keys = i === 1 && S.local2 ? 'Controller: Left/Right star · Up/Down attack · ✕/A ready · ○/B leave' : 'Left/Right star · Up/Down attack · ' + btn('jump') + ' ready · ' + btn('back') + ' back';
     ctx.font = `13px ${FONT_B}`; ctx.fillStyle = PAPER; ctx.textAlign = 'center'; ctx.fillText(keys, cx, 662, half * 2);
   }
   ctx.font = `14px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center';
   ctx.fillText('Swap between your two attacks mid-fight with ' + btn('swap'), W / 2, 690);
+  if (NP === 1 && padIsP2()) outlinedText('Player 2: press ✕ or A on a controller to join (player 1 plays with the keyboard and mouse)', W / 2, 74, 17, '#ffe066', 'center', FONT_B, 4, W - 60);
 }
 
 // ---------- controls ----------
@@ -352,10 +369,11 @@ function drawControls(t) {
     ctx.strokeStyle = 'rgba(27,18,9,.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(70, y + 20); ctx.lineTo(W - 70, y + 20); ctx.stroke();
     r.forEach((c, i) => { ctx.font = `${i ? 20 : 21}px ${i ? FONT_B : FONT_D}`; ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(c, cols[i], y, 220); });
   });
+  outlinedText('Mouse: aim · left button attack · right button EX / super', W / 2, 526, 20, '#c8323a', 'center', FONT_B, 0.01, W - 140);
   ctx.font = `17px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'center';
   ctx.fillText('PlayStation 4/5 and Xbox controllers work over USB or Bluetooth. Press any button once so the browser sees it.', W / 2, 560, W - 140);
   ctx.fillText('On a phone, hold it sideways. The joystick moves, the buttons on the right attack and jump.', W / 2, 590, W - 140);
-  ctx.fillText('Playing together: each player uses their own device and joins with ONLINE CO-OP.', W / 2, 620, W - 140);
+  ctx.fillText('Two on one device: player 1 on keyboard and mouse, player 2 on a controller. Or play online, up to 3.', W / 2, 620, W - 140);
   ctx.fillText('A fallen partner leaves a pink wisp. Parry it to bring them back!', W / 2, 650, W - 140);
   hit(0, 0, W, H, () => { S.mode = 'menu'; S.fade = 1; });
 }

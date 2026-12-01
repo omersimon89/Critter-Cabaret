@@ -3,7 +3,8 @@
 'use strict';
 const JAM_I = ISLANDS.length;
 const JAM = { id: 'jamboree', grass: '#a8d070', light: 'rgba(255,245,170,.45)', dark: 'rgba(70,130,50,.3)', hub: { x: 3850, y: 960 },
-  blobs: [[3820, 880, 480, 430], [4250, 1380, 260, 200], [3600, 1460, 230, 160]] };
+  // the hive's corner overlaps the main island, so you can walk there (no separate islets)
+  blobs: [[3820, 880, 480, 430], [4150, 1310, 280, 220]] };
 ISLANDS.push(JAM);
 const JAM_ACTS = ['scale', 'doll', 'magnet', 'toaster', 'bee'];
 ISLAND_ACTS.push({ name: 'Jamboree Isle', acts: JAM_ACTS, after: 2 });
@@ -15,8 +16,8 @@ const JAM_NODES = [
   { id: 'scale', boss: 'scale', x: 3700, y: 560, label: 'The Courthouse', r: 100, draw: (n, t) => drawCourthouse(n, t) },
   { id: 'doll', boss: 'doll', x: 4080, y: 620, label: 'The Toy Shop', r: 95, draw: (n, t) => drawToyShop(n, t) },
   { id: 'magnet', boss: 'magnet', x: 4180, y: 1010, label: 'The Scrapyard', r: 100, draw: (n, t) => drawScrapyard(n, t) },
-  { id: 'toaster', boss: 'toaster', x: 3560, y: 1180, label: 'The Breakfast Diner', r: 100, draw: (n, t) => drawDiner(n, t) },
-  { id: 'bee', boss: 'bee', x: 4270, y: 1400, label: 'The Royal Hive', r: 95, draw: (n, t) => drawHive(n, t) }
+  { id: 'toaster', boss: 'toaster', x: 3620, y: 1100, label: 'The Breakfast Diner', r: 100, draw: (n, t) => drawDiner(n, t) },
+  { id: 'bee', boss: 'bee', x: 4200, y: 1340, label: 'The Royal Hive', r: 95, draw: (n, t) => drawHive(n, t) }
 ];
 NODES.push(...JAM_NODES);
 
@@ -69,9 +70,9 @@ function paintJamboree(jPaths, bloomPath) {
   g.fillStyle = '#ecd59a'; landPath(g, 1.02, bl); g.fill();
   g.fillStyle = JAM.grass; landPath(g, 0.965, bl); g.fill();
   g.save(); landPath(g, 0.965, bl); g.clip();
-  for (let k = 0; k < 40; k++) { const [cx, cy, rx, ry] = bl[k % 3]; const x = cx + (R() - 0.5) * rx * 2, y = cy + (R() - 0.5) * ry * 2, r = 80 + R() * 200; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, R() < 0.55 ? JAM.light : JAM.dark); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let k = 0; k < 40; k++) { const [cx, cy, rx, ry] = bl[k % bl.length]; const x = cx + (R() - 0.5) * rx * 2, y = cy + (R() - 0.5) * ry * 2, r = 80 + R() * 200; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, R() < 0.55 ? JAM.light : JAM.dark); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
   for (let i = 0; i < 700; i++) {
-    const [cx, cy, rx, ry] = bl[i % 3], x = cx + (R() - 0.5) * rx * 2, y = cy + (R() - 0.5) * ry * 2, k = i % 3;
+    const [cx, cy, rx, ry] = bl[i % bl.length], x = cx + (R() - 0.5) * rx * 2, y = cy + (R() - 0.5) * ry * 2, k = i % 3;
     if (k === 0) { g.strokeStyle = 'rgba(50,90,30,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4, y - 9); g.moveTo(x + 3, y); g.lineTo(x + 3, y - 11); g.stroke(); }
     else if (k === 1) { g.fillStyle = pick(['#f6ecd8', '#f1c94a', '#c8323a', '#9c7bb5', '#7ec8ff', '#ff9ab0']); g.beginPath(); g.arc(x, y, 3.5, 0, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2; g.stroke(); }
     else { g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.ellipse(x, y, 18, 8, 0, 0, TAU); g.fill(); }

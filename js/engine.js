@@ -62,7 +62,7 @@ addEventListener('blur', () => { for (const k in kd) kd[k] = false; });
 // 0 ✕/A  1 ○/B  2 □/X  3 △/Y  4 L1/LB  5 R1/RB  6 L2/LT  7 R2/RT  8 Share/View  9 Options/Menu  12-15 D-pad  17 PS touchpad
 const isPS = id => /054c|playstation|dualshock|dualsense|wireless controller|ps4|ps5/i.test(id || '');
 addEventListener('gamepadconnected', e => {
-  padType = isPS(e.gamepad.id) ? 'ps' : 'xbox'; lastDevice = 'pad';
+  padType = isPS(e.gamepad.id) ? 'ps' : 'xbox'; if (!(typeof S !== 'undefined' && padIsP2())) lastDevice = 'pad';
   toast(padType === 'ps' ? 'PlayStation controller connected' : 'Controller connected');
   rumble(200, 0.5, 0.5);
 });
@@ -107,16 +107,27 @@ function padInto(g, held) {
   if (b(9) || b(8) || b(17)) set('pause');
   return any;
 }
+// two players on one device: player 1 uses the keyboard and mouse, player 2 a controller
+let prevHeld2 = {};
+const padIsP2 = () => !!S.local2 || (S.mode === 'select' && S.selDev === 'kb' && NP === 1 && !(typeof NET !== 'undefined' && NET.role));
+const mouseFight = () => S.mode === 'fight' || (S.mode === 'netguest' && typeof NET !== 'undefined' && NET.snap && NET.snap.m === 'fight');
 function pollInput() {
-  const held = {};
+  const held = {}, held2 = {}, p2 = padIsP2();
   for (const a in ACT) held[a] = ACT[a].some(c => kd[c]) || !!touch[a];
+  // in a fight the mouse attacks (left button) and fires the EX or super (right button)
+  if (mouseFight()) { if (mouseBtn.left) held.shoot = true; if (mouseBtn.right) held.ex = true; }
   const pads = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
-  for (const g of pads) if (padInto(g, held)) { Snd.unlock(); lastDevice = 'pad'; padType = isPS(g.id) ? 'ps' : 'xbox'; }
+  for (const g of pads) {
+    if (p2) { if (padInto(g, held2)) { Snd.unlock(); padType = isPS(g.id) ? 'ps' : 'xbox'; } continue; }
+    if (padInto(g, held)) { Snd.unlock(); lastDevice = 'pad'; padType = isPS(g.id) ? 'ps' : 'xbox'; }
+  }
   I.p = {};
   for (const a in ACT) I.p[a] = held[a] && !prevHeld[a];
   I.h = held; prevHeld = held;
   // this device always controls player 1; online guests' players come from the network (net.js)
   PI[0].h = held; PI[0].p = I.p;
+  PI[0].mouseAim = mouseFight() && performance.now() - Math.max(mouse.t || 0, mouseBtn.t) < 2500 ? { x: mouse.x, y: mouse.y } : null;
+  if (p2) { const pp = {}; for (const a in ACT) pp[a] = !!held2[a] && !prevHeld2[a]; PI[1].h = held2; PI[1].p = pp; PI[1].mouseAim = null; prevHeld2 = held2; }
   if (I.p.mute) { save.muted = !save.muted; persist(); Snd.applyMute(); }
   if (I.p.full && typeof toggleFullscreen === 'function') toggleFullscreen();
 }
@@ -164,7 +175,13 @@ function canvasPos(e) {
   const r = cv.getBoundingClientRect();
   return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
 }
-cv.addEventListener('mousemove', e => { mouse = canvasPos(e); });
+cv.addEventListener('mousemove', e => { mouse = canvasPos(e); mouse.t = performance.now(); });
+// mouse buttons for fighting (left = attack, right = EX / super); only a real mouse, never a finger
+const mouseBtn = { left: false, right: false, t: 0 };
+cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; if (e.button === 0) mouseBtn.left = true; if (e.button === 2) mouseBtn.right = true; mouseBtn.t = performance.now(); lastDevice = 'kb'; });
+addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') return; if (e.button === 0) mouseBtn.left = false; if (e.button === 2) mouseBtn.right = false; });
+addEventListener('blur', () => { mouseBtn.left = mouseBtn.right = false; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('click', e => {
   Snd.unlock(); cv.focus(); goFull();
   const p = canvasPos(e);

@@ -1,0 +1,18 @@
+{
+  "name": "Critter Cabaret",
+  "short_name": "Critter Cabaret",
+  "description": "A 1930s rubber-hose run & gun with animal stars, bosses, islands and online co-op.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0b0805",
+  "theme_color": "#0b0805",
+  "lang": "he",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

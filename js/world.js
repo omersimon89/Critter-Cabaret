@@ -317,18 +317,36 @@ function nearPath(x, y, d) {
   for (const br of BRIDGES) if (segDist({ x, y }, br.a, br.b) < d + 30) return true;
   return false;
 }
-// player 2 trails a few steps behind player 1 on the island
-// the other players trail behind the leader in a little conga line
+// every player walks on their own with their own controls (players 2 and 3 are "followers" only by name).
+// Everyone has to stay on one screen; a player who stands still for a while walks back to the leader by themself.
+const SPREAD_X = W - 220, SPREAD_Y = H - 220;
+function walkers() { return [W_ST, ...(W_ST.followers || [])]; }
+// would moving walker `me` to (x, y) keep the whole troupe on one screen? (idle players do not hold anyone back)
+function inSpread(me, x, y) {
+  for (const o of walkers()) { if (o === me || (o !== W_ST && o.idle > 1.5)) continue; if (Math.abs(o.x - x) > SPREAD_X || Math.abs(o.y - y) > SPREAD_Y) return false; }
+  return true;
+}
 function followUpdate(dt) {
   const w = W_ST;
-  if (!w.followers || w.followers.length !== NP - 1) w.followers = Array.from({ length: NP - 1 }, (_, k) => ({ x: w.x - 50 * (k + 1), y: w.y + 10, facing: 1, vx: 0 }));
-  let lead = w;
-  for (const f of w.followers) {
-    const dx = lead.x - f.x, dy = lead.y - f.y, d = Math.hypot(dx, dy);
-    if (d > 60) { const sp = Math.min(d - 60, 300 * dt * (d > 140 ? 2 : 1)); f.x += dx / d * sp; f.y += dy / d * sp; f.vx = 300 * Math.sign(dx || 1); if (Math.abs(dx) > 4) f.facing = Math.sign(dx); }
+  if (!w.followers || w.followers.length !== NP - 1) w.followers = Array.from({ length: NP - 1 }, (_, k) => ({ x: w.x - 50 * (k + 1), y: w.y + 10, facing: 1, vx: 0, idle: 9, runT: 0 }));
+  w.followers.forEach((f, k) => {
+    const h = (PI[k + 1] && PI[k + 1].h) || {};
+    let ax = (h.right ? 1 : 0) - (h.left ? 1 : 0), ay = (h.down ? 1 : 0) - (h.up ? 1 : 0);
+    if (ax || ay) {
+      f.idle = 0;
+      const L = Math.hypot(ax, ay); ax /= L; ay /= L;
+      const nx = f.x + ax * 270 * dt, ny = f.y + ay * 270 * dt;
+      if (!blocked(nx, f.y) && inSpread(f, nx, f.y)) f.x = nx;
+      if (!blocked(f.x, ny) && inSpread(f, f.x, ny)) f.y = ny;
+      f.vx = ax ? 300 * ax : 300; if (ax) f.facing = Math.sign(ax); f.runT = (f.runT || 0) + dt;
+      return;
+    }
+    f.idle = (f.idle || 0) + dt;
+    // standing still: after a moment, catch up with player 1 so nobody gets left behind
+    const dx = w.x - f.x, dy = w.y - f.y, d = Math.hypot(dx, dy);
+    if (f.idle > 1.5 && d > 140) { const sp = Math.min(d - 60, 300 * dt * (d > 300 ? 2 : 1)); f.x += dx / d * sp; f.y += dy / d * sp; f.vx = 300 * Math.sign(dx || 1); if (Math.abs(dx) > 4) f.facing = Math.sign(dx); }
     else f.vx = 0;
-    lead = f;
-  }
+  });
   w.follow = w.followers[0] || { x: w.x, y: w.y, facing: 1, vx: 0 };
 }
 function placeAtNode(id) {
@@ -374,20 +392,24 @@ function updateWorld(dt) {
   const L = Math.hypot(ax, ay) || 1; ax /= L; ay /= L;
   const sp = 270;
   const nx = w.x + ax * sp * dt, ny = w.y + ay * sp * dt;
-  if (!blocked(nx, w.y)) w.x = nx;
-  if (!blocked(w.x, ny)) w.y = ny;
+  if (!blocked(nx, w.y) && inSpread(w, nx, w.y)) w.x = nx;
+  if (!blocked(w.x, ny) && inSpread(w, w.x, ny)) w.y = ny;
   w.vx = (ax || ay) ? 300 * (ax || 1) : 0;
   if (ax) w.facing = Math.sign(ax);
   if (ax || ay) { w.runT += dt; if (Math.random() < 0.06) partW(w.x - w.facing * 8, w.y); }
   followUpdate(dt);
   wanderUpdate();
-  // camera
-  w.cam.x = lerp(w.cam.x, clamp(w.x - W / 2, 0, WW - W), Math.min(1, dt * 5));
-  w.cam.y = lerp(w.cam.y, clamp(w.y - H / 2, 0, WH - H), Math.min(1, dt * 5));
-  // nearest interactable
-  w.near = null; let bd = 1e9;
-  for (const n of NODES) { const d = Math.hypot(n.x - w.x, n.y + n.r * 0.6 - w.y); if (d < n.r + 70 && d < bd) { bd = d; w.near = n; } }
-  for (const n of NPCS) { const d = Math.hypot(n.x - w.x, n.y - w.y); if (d < 95 && d < bd) { bd = d; w.near = n; } }
+  // camera: in the middle of the whole troupe
+  const all = walkers(), mx = all.reduce((s, o) => s + o.x, 0) / all.length, my = all.reduce((s, o) => s + o.y, 0) / all.length;
+  w.cam.x = lerp(w.cam.x, clamp(mx - W / 2, 0, WW - W), Math.min(1, dt * 5));
+  w.cam.y = lerp(w.cam.y, clamp(my - H / 2, 0, WH - H), Math.min(1, dt * 5));
+  // nearest interactable, for any player (each can walk up to a place and go in)
+  w.near = null; let bd = 1e9, nearWho = 0;
+  all.forEach((o, k) => {
+    for (const n of NODES) { const d = Math.hypot(n.x - o.x, n.y + n.r * 0.6 - o.y); if (d < n.r + 70 && d < bd) { bd = d; w.near = n; nearWho = k; } }
+    for (const n of NPCS) { const d = Math.hypot(n.x - o.x, n.y - o.y); if (d < 95 && d < bd) { bd = d; w.near = n; nearWho = k; } }
+  });
+  if (nearWho > 0 && PI[nearWho] && (PI[nearWho].p.jump || PI[nearWho].p.ok)) I.p.jump = true; // player 2 or 3 opens it
   // coins scattered around the island
   for (const c of COINS) if (!save.coinsGot[c.id] && Math.hypot(c.x - w.x, c.y - (w.y - 20)) < 40) {
     save.coinsGot[c.id] = true; save.coins++; persist(); sfx.card();
@@ -570,8 +592,8 @@ function worldAutoWalk(dt) {
   if (d < 12) { w.target = null; return; }
   const sp = 270 * dt, nx = w.x + dx / d * sp, ny = w.y + dy / d * sp;
   let moved = false;
-  if (!blocked(nx, w.y)) { w.x = nx; moved = true; }
-  if (!blocked(w.x, ny)) { w.y = ny; moved = true; }
+  if (!blocked(nx, w.y) && inSpread(w, nx, w.y)) { w.x = nx; moved = true; }
+  if (!blocked(w.x, ny) && inSpread(w, w.x, ny)) { w.y = ny; moved = true; }
   if (!moved) w.target = null;
   w.facing = dx > 0 ? 1 : -1; w.vx = 300 * w.facing; w.runT += dt;
   followUpdate(dt);

@@ -111,7 +111,15 @@ function updatePlayer(p, dt, inp) {
   if (p.onGround && Math.abs(p.vx) > 5) { p.runT += dt; if (Math.random() < 0.08) puff(p.x - p.facing * 10, p.y - 4, 1, '#e9dcc0', 8); }
 
   let dx, dy;
-  if (p.duck) { dx = p.facing; dy = 0; }
+  // a mouse aims anywhere: the star faces and shoots toward the pointer
+  const ma = inp.mouseAim;
+  if (ma) {
+    if (ma.dir) { dx = ma.dir[0]; dy = ma.dir[1]; }
+    else { dx = ma.x - (p.x - (g.scroll ? g.scroll.camX : 0)); dy = ma.y - (p.y - (p.duck ? 32 : 60)); }
+    if (!dx && !dy) dx = p.facing;
+    if (p.dashT <= 0 && Math.abs(dx) > (ma.dir ? 0.05 : 4)) p.facing = dx > 0 ? 1 : -1;
+  }
+  else if (p.duck) { dx = p.facing; dy = 0; }
   else if (p.lock || !p.onGround) { dx = ax; dy = ay; if (!dx && !dy) dx = p.facing; if (p.onGround && dy > 0 && !dx) { dy = 0; dx = p.facing; } }
   else if (h.up) { dx = ax; dy = -1; }
   else { dx = p.facing; dy = 0; }

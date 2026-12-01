@@ -79,7 +79,7 @@ function openRoom(attempt) {
           if (!(game && ['fight', 'pause', 'deathcard'].includes(S.mode))) netReslot();
           sfx.ok();
           part({ type: 'text', text: CHARS[gst.char].name.toUpperCase() + ' JOINED!', x: W / 2, y: 140, size: 30, color: '#ffe066', life: 2 });
-        } else if (d.t === 'in') { gst.held = d.h || {}; gst.count = d.c || {}; }
+        } else if (d.t === 'in') { gst.held = d.h || {}; gst.count = d.c || {}; gst.ma = Array.isArray(d.ma) && d.ma.length === 2 ? d.ma.map(Number) : null; }
         else if (d.t === 'char' && CHARS[d.char]) {
           gst.char = d.char; gst.level = clamp(d.level | 0, 1, MAX_LEVEL);
           if (game && ['fight', 'pause', 'deathcard'].includes(S.mode) && game.players[gst.slot]) { game.players[gst.slot].char = d.char; game.players[gst.slot].level = gst.level; } else netReslot();
@@ -129,7 +129,7 @@ function netHostInput() {
   if (NET.role !== 'host') return;
   for (const g of NET.guests) {
     if (!g.slot || g.gone) continue;
-    const pi = PI[g.slot]; pi.h = g.held; pi.p = {};
+    const pi = PI[g.slot]; pi.h = g.held; pi.p = {}; pi.mouseAim = g.ma ? { dir: g.ma } : null;
     for (const a in ACT) { const c = g.count[a] || 0; pi.p[a] = c > (g.seen[a] || 0); g.seen[a] = c; }
   }
 }
@@ -180,8 +180,12 @@ function updateGuest(dt) {
   if (!NET.conn) return;
   for (const a in ACT) if (I.p[a]) NET.localCount[a] = (NET.localCount[a] || 0) + 1;
   const h = {}; for (const a of ['left', 'right', 'up', 'down', 'jump', 'shoot', 'dash', 'ex', 'lock', 'swap']) if (I.h[a]) h[a] = 1;
-  const pk = JSON.stringify(h) + JSON.stringify(NET.localCount), now = performance.now();
-  if (pk !== NET.lastPk || now - NET.lastSend > 200) { NET.lastPk = pk; NET.lastSend = now; try { NET.conn.send({ t: 'in', h, c: NET.localCount }); } catch (e) {} }
+  // a guest aiming with the mouse sends the direction from their own star to the pointer
+  let ma = null;
+  const sg = NET.snap && NET.snap.g, me = sg && sg.players && sg.players[NET.me];
+  if (PI[0].mouseAim && me) { const cx = sg.scroll ? sg.scroll.camX : 0, dx = PI[0].mouseAim.x - (me.x - cx), dy = PI[0].mouseAim.y - (me.y - 60), L = Math.hypot(dx, dy) || 1; ma = [Math.round(dx / L * 100) / 100, Math.round(dy / L * 100) / 100]; }
+  const pk = JSON.stringify(h) + JSON.stringify(NET.localCount) + (ma ? ma.join(',') : ''), now = performance.now();
+  if (pk !== NET.lastPk || now - NET.lastSend > 200) { NET.lastPk = pk; NET.lastSend = now; try { NET.conn.send({ t: 'in', h, c: NET.localCount, ma }); } catch (e) {} }
   updParts(dt);
   const s = NET.snap;
   if (s) {

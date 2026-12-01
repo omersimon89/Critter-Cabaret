@@ -35,6 +35,18 @@ const _applyMute = Snd.applyMute.bind(Snd);
 Snd.applyMute = function () { _applyMute(); if (this.music) this.music.gain.value = 0.38 * SET.music / 10; if (this.sfx) this.sfx.gain.value = 0.7 * SET.sfx / 10; };
 applySettings();
 
+// ---------- installing the game as an app (phone home screen, or a window on the computer) ----------
+let installPrompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
+addEventListener('appinstalled', () => { installPrompt = null; toast('Installed! Open Critter Cabaret from your home screen'); });
+const appInstalled = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement));
+function installApp() {
+  sfx.ok();
+  if (appInstalled()) { toast('The app is already installed'); return; }
+  if (installPrompt) { const pr = installPrompt; installPrompt = null; pr.prompt(); return; }
+  toast(/iphone|ipad|ipod/i.test(navigator.userAgent) ? 'On iPhone: tap Share, then Add to Home Screen' : 'Open the browser menu and pick Install app');
+}
+
 // ---------- the settings screen ----------
 function settingRows() {
   return [
@@ -45,6 +57,7 @@ function settingRows() {
     { id: 'mute', label: 'All sound', value: save.muted ? 'MUTED' : 'ON' },
     { id: 'lang', label: '⁣Language / שפה', value: SET.lang === 'he' ? 'עברית' : '⁣English' },
     { id: 'code', label: 'Secret code', value: save.allIslands ? 'ALL UNLOCKED' : '' },
+    { id: 'install', label: 'Install app', value: appInstalled() ? 'INSTALLED' : '' },
     ...REMAP.map(a => ({ id: 'key:' + a, label: REMAP_NAMES[a], value: S.waitKey === a ? 'press a key...' : keyName(ACT[a][0]) })),
     { id: 'reset', label: 'Reset all keys', value: '' },
     { id: 'back', label: 'Back', value: '' }
@@ -59,6 +72,7 @@ function changeSetting(id, dir) {
   else if (id === 'story') SET.story = !SET.story;
   else if (id === 'lang') { setLang(SET.lang === 'he' ? 'en' : 'he'); sfx.ok(); return; }
   else if (id === 'code') { setTimeout(askSecretCode, 60); return; }
+  else if (id === 'install') { installApp(); return; }
   else if (id === 'mute') { save.muted = !save.muted; persist(); Snd.applyMute(); }
   saveSettings(); sfx.sel();
 }
@@ -75,7 +89,7 @@ function updateSettings(dt) {
   if (I.p.up) { S.setSel = (S.setSel + n - 1) % n; sfx.sel(); }
   if (I.p.down) { S.setSel = (S.setSel + 1) % n; sfx.sel(); }
   const r = rows[S.setSel];
-  if ((I.p.left || I.p.right) && !r.id.startsWith('key:') && r.id !== 'code') changeSetting(r.id, I.p.right ? 1 : -1);
+  if ((I.p.left || I.p.right) && !r.id.startsWith('key:') && r.id !== 'code' && r.id !== 'install') changeSetting(r.id, I.p.right ? 1 : -1);
   if (I.p.ok || I.p.jump) activateSetting(r);
   if (I.p.pause) leaveSettings();
 }
@@ -95,7 +109,7 @@ function drawSettings(t) {
   outlinedText('SETTINGS', W / 2, 60, 44, '#c8323a', 'center', FONT_D, 0.01);
   const rows = settingRows();
   rows.forEach((r, i) => {
-    const col = i < 7 ? 0 : 1, row = i < 7 ? i : i - 7;
+    const col = i < 8 ? 0 : 1, row = i < 8 ? i : i - 8;
     const x = col === 0 ? W / 2 - 400 : W / 2 + 10, y = (col === 0 ? 100 : 100) + row * (col === 0 ? 62 : 40), w = 390, h = col === 0 ? 52 : 34;
     const yy = col === 0 ? y : 100 + row * 40;
     const sel = S.setSel === i, hov = hit(x, yy, w, h, () => { S.setSel = i; activateSetting(r); }, true);
