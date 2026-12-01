@@ -11,7 +11,7 @@ const WORLD_BOSSES = ORDER;
 let S = { chars: ['panda', 'turtle', 'fox'], selReady: [false, true, true], onlineChar: 'panda', menuSel: 0, mode: 'title', t: 0, sel: 0, diffSel: 1, menu: null, pauseSel: 0, deathSel: 0, results: null, loadSel: 0, fade: 1, pickType: 'gramophone', lastNode: 'workshop' };
 
 function startFight(type, diff, opts = {}) {
-  if (!opts.noStory && !opts.daily && ACT_ORDER.includes(type) && maybeStory('pre_' + type, () => startFight(type, diff, Object.assign({}, opts, { noStory: true })))) return;
+  if (!opts.noStory && !opts.daily && (ACT_ORDER.includes(type) || type === 'frost') && maybeStory('pre_' + type, () => startFight(type, diff, Object.assign({}, opts, { noStory: true })))) return;
   if (S.chars && S.chars[0] && (NP === 1 || NET_HOST)) save.lastStar = S.chars[0];
   const D = DIFFS[diff], spec = BOSSES[type];
   const boss = spec.make(D.rm * (opts.rm || 1));
@@ -211,7 +211,7 @@ function drawTitle(t) {
   outlinedText('CABARET', 0, 116, 104, PAPER, 'center', FONT_D, 12);
   ctx.restore();
   // the whole troupe dances a little soft-shoe
-  CHAR_ORDER.forEach((c, i) => drawDancer(c, 110 + i * 151, 600, 1.15, t + i * 0.4, i % 2 ? -1 : 1));
+  CHAR_ORDER.slice(0, 8).forEach((c, i) => drawDancer(c, 110 + i * 151, 600, 1.15, t + i * 0.4, i % 2 ? -1 : 1));
   drawParts();
   const blink = Math.floor(t * 2) % 2;
   if (blink) outlinedText(lastDevice === 'touch' ? 'TAP TO BEGIN' : lastDevice === 'pad' ? 'PRESS ' + btn('ok') + ' TO BEGIN' : 'PRESS ENTER OR Z TO BEGIN', W / 2, 650, 28, '#ffe066', 'center', FONT_B, 5);
@@ -304,7 +304,7 @@ function drawSelect(t) {
     ctx.restore();
     drawLevelBadge(c, left + 10, 130, 190);
     outlinedText('◀  ' + info.name.toUpperCase() + '  ▶', cx, 336, 34, INK, 'center', FONT_D, 0.01, wide);
-    ctx.font = `15px ${FONT_B}`; ctx.fillStyle = rarityOf(c).col; ctx.textAlign = 'center'; ctx.fillText(rarityOf(c).name.toUpperCase() + '  ·  the ' + info.kind + '  ·  ' + (ownedOrder().indexOf(c) + 1) + ' of ' + save.roster.length + ' owned', cx, 360, wide);
+    ctx.font = `15px ${FONT_B}`; ctx.fillStyle = rarityOf(c).col; ctx.textAlign = 'center'; ctx.fillText(rarityOf(c).name.toUpperCase() + '  ·  the ' + info.kind + '  ·  ' + (ownedOrder().indexOf(c) + 1) + ' of ' + ownedOrder().length + ' owned', cx, 360, wide);
     ctx.strokeStyle = rarityOf(c).col; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(left - 3, 119, wide + 6, 196, 12); ctx.stroke();
     hit(cx - half, 316, 80, 40, () => { if (!S.selReady[i]) stepChar(i, -1); });
     hit(cx + half - 80, 316, 80, 40, () => { if (!S.selReady[i]) stepChar(i, 1); });

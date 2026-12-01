@@ -44,7 +44,7 @@ function settingRows() {
     { id: 'story', label: 'Story scenes', value: SET.story ? 'ON' : 'OFF' },
     { id: 'mute', label: 'All sound', value: save.muted ? 'MUTED' : 'ON' },
     { id: 'lang', label: '⁣Language / שפה', value: SET.lang === 'he' ? 'עברית' : '⁣English' },
-    { id: 'code', label: 'Secret code', value: save.allIslands ? 'ALL ISLANDS' : '' },
+    { id: 'code', label: 'Secret code', value: save.allIslands ? 'ALL UNLOCKED' : '' },
     ...REMAP.map(a => ({ id: 'key:' + a, label: REMAP_NAMES[a], value: S.waitKey === a ? 'press a key...' : keyName(ACT[a][0]) })),
     { id: 'reset', label: 'Reset all keys', value: '' },
     { id: 'back', label: 'Back', value: '' }

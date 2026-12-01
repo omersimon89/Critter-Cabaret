@@ -20,7 +20,7 @@ function chooseStar(c) {
   toast('Now starring: ' + CHARS[c].name);
 }
 function updateStarPicker() {
-  const own = ownedOrder(), pk = S.picker, cols = 5;
+  const own = ownedOrder(), pk = S.picker, cols = 7;
   if (I.p.left) { pk.sel = (pk.sel + own.length - 1) % own.length; sfx.sel(); }
   if (I.p.right) { pk.sel = (pk.sel + 1) % own.length; sfx.sel(); }
   if (I.p.up) { pk.sel = Math.max(0, pk.sel - cols); sfx.sel(); }
@@ -39,11 +39,11 @@ function drawStarPicker(t) {
   ctx.fillText(`You own ${own.length} of ${CHAR_ORDER.length} stars · get more from chests at the Prize Booth`, W / 2, 116);
   // grid of owned stars
   own.forEach((ch, i) => {
-    const x = 110 + (i % 5) * 132, y = 140 + Math.floor(i / 5) * 160, sel = i === pk.sel, cur = ch === currentStar();
-    if (sel) { rrect(x - 6, y - 6, 132, 152, 14, '#ffe066', 0); }
-    drawCharCard(ch, x, y, 120, 116, t + i, true);
-    hit(x, y, 120, 140, () => { if (pk.sel === i) chooseStar(ch); else { pk.sel = i; sfx.sel(); } });
-    ctx.font = `15px ${FONT_D}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText(CHARS[ch].name + (cur ? ' ★' : ''), x + 60, y + 130);
+    const x = 96 + (i % 7) * 96, y = 140 + Math.floor(i / 7) * 122, sel = i === pk.sel, cur = ch === currentStar();
+    if (sel) { rrect(x - 5, y - 5, 98, 116, 12, '#ffe066', 0); }
+    drawCharCard(ch, x, y, 88, 86, t + i, true);
+    hit(x, y, 88, 106, () => { if (pk.sel === i) chooseStar(ch); else { pk.sel = i; sfx.sel(); } });
+    ctx.font = `13px ${FONT_D}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText(CHARS[ch].name + (cur ? ' ★' : ''), x + 44, y + 98, 92);
   });
   // details of the highlighted star
   const dx = 790, dw = 380;

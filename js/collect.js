@@ -48,7 +48,8 @@ save.ach = save.ach || {};
 save.stat = save.stat || { parries: 0, supers: 0 };
 save.chDone = save.chDone || {};
 persist();
-const owns = c => save.roster.includes(c);
+// the secret code (save.allIslands) also lends you every star while it is on
+const owns = c => !!save.allIslands || save.roster.includes(c);
 const ownedOrder = () => CHAR_ORDER.filter(owns);
 
 let pendingRewards = []; // chests earned during the current fight, shown on the results screen
@@ -68,7 +69,7 @@ function checkCollector() { if (save.roster.length >= 8) unlockAch('collector');
 // rewards for winning a boss fight
 function bossChestRewards(g, gr) {
   unlockAch('firstWin');
-  if (!save.rewarded[g.type + ':chest']) { save.rewarded[g.type + ':chest'] = true; giveChest(g.type === 'storm' ? 'gold' : 'silver', 'First win'); }
+  if (!save.rewarded[g.type + ':chest']) { save.rewarded[g.type + ':chest'] = true; giveChest(g.type === 'storm' || g.type === 'frost' ? 'gold' : 'silver', 'First win'); }
   else giveChest('wood', 'Victory');
   if (gr === 'S' && !save.rewarded[g.type + ':S']) { save.rewarded[g.type + ':S'] = true; giveChest('gold', 'S grade!'); }
   if (g.hits === 0) unlockAch('flawless');
@@ -172,11 +173,10 @@ function drawPrize(t) {
   ctx.font = `14px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('Win fights, finish challenges and unlock achievements to earn chests.', 405, 342);
   // collection grid
-  outlinedText(`YOUR TROUPE  ${save.roster.length} / ${CHAR_ORDER.length}`, 405, 376, 24, '#c8323a', 'center', FONT_D, 0.01);
+  outlinedText(`YOUR TROUPE  ${ownedOrder().length} / ${CHAR_ORDER.length}`, 405, 376, 24, '#c8323a', 'center', FONT_D, 0.01);
   CHAR_ORDER.forEach((c, i) => {
-    const x = 100 + (i % 5) * 124, y = 396 + Math.floor(i / 5) * 92;
-    drawCharCard(c, x, y, 112, 84, t + i, owns(c));
-    ctx.font = `11px ${FONT_B}`; ctx.fillStyle = rarityOf(c).col; ctx.textAlign = 'center'; ctx.fillText(rarityOf(c).name.toUpperCase(), x + 56, y + 9);
+    const x = 92 + (i % 9) * 70, y = 392 + Math.floor(i / 9) * 84;
+    drawCharCard(c, x, y, 64, 78, t + i, owns(c));
   });
   // achievements
   outlinedText('ACHIEVEMENTS', 960, 120, 26, '#c8323a', 'center', FONT_D, 0.01);

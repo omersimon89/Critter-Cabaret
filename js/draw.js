@@ -15,6 +15,8 @@ function hose(x1, y1, cx, cy, x2, y2, w = 8, col = INK) {
 function glove(x, y, r = 9, rot = 0, point = false) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   if (point) { rrect(0, -4, r + 9, 8, 4, '#fff', 3); }
+  rrect(-r * 1.5, -r * 0.66, r * 0.75, r * 1.32, 3, '#fff', 3); // the rolled cuff
+  ctx.strokeStyle = 'rgba(27,18,9,.45)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-r * 1.12, -r * 0.5); ctx.lineTo(-r * 1.12, r * 0.5); ctx.stroke();
   ell(0, 0, r, r * 0.9, '#fff', 3.5);
   ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.2); ctx.lineTo(-r * 0.6, r * 0.4); ctx.stroke();
   ctx.restore();

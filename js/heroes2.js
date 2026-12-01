@@ -100,14 +100,14 @@ function drawHead2(sp, hy, p, t) {
   if (!['hedgehog', 'pig', 'croc', 'monkey', 'lion', 'dragon', 'unicorn'].includes(sp)) return false;
   if (sp === 'hedgehog') {
     for (let i = 0; i < 5; i++) { const a = Math.PI * 0.55 + i * 0.32; shape(() => { ctx.moveTo(Math.cos(a - 0.2) * 20, hy + Math.sin(a - 0.2) * 20 - 6); ctx.lineTo(Math.cos(a) * 40, hy + Math.sin(a) * 36 - 10); ctx.lineTo(Math.cos(a + 0.2) * 20, hy + Math.sin(a + 0.2) * 20 - 6); ctx.closePath(); }, '#5a3d24', 3); }
-    ell(0, hy, 23, 22, '#8a5a33', 5);
+    headBall(0, hy, 23, 22, '#8a5a33');
     shape(() => { ctx.moveTo(-2, hy - 14); ctx.quadraticCurveTo(22, hy - 10, 36, hy + 6); ctx.quadraticCurveTo(18, hy + 22, -2, hy + 16); ctx.closePath(); }, '#f1dcb0', 4);
     ell(36, hy + 5, 4.5, 4, INK, 0);
     ell(-6, hy - 18, 6, 6, '#8a5a33', 3);
     animalFace(p, t, 8, 19, hy - 4, hy + 13);
   } else if (sp === 'pig') {
     for (const [ex, rot] of [[-14, -0.5], [10, 0.4]]) { ctx.save(); ctx.translate(ex, hy - 18); ctx.rotate(rot); shape(() => { ctx.moveTo(-8, 4); ctx.lineTo(0, -12); ctx.lineTo(8, 4); ctx.closePath(); }, '#e8a898', 3.5); ctx.restore(); }
-    ell(2, hy, 26, 23, '#e8a898', 5);
+    headBall(2, hy, 26, 23, '#e8a898');
     ell(26, hy + 6, 9, 8, '#f0b8a8', 3.5); ell(24, hy + 6, 1.8, 2.5, INK, 0); ell(29, hy + 6, 1.8, 2.5, INK, 0);
     animalFace(p, t, 4, 15, hy - 6, hy + 15);
     ctx.save(); ctx.translate(0, hy - 20); ctx.rotate(-0.1);
@@ -122,7 +122,7 @@ function drawHead2(sp, hy, p, t) {
     if (p.dead) animalFace(p, t, 0, 14, hy - 18, 0); else { pieEye(0, hy - 18, 5, 6.5, 0.8, p.aimY || 0, { lw: 2 }); pieEye(14, hy - 18, 5, 6.5, 0.8, p.aimY || 0, { lw: 2 }); }
   } else if (sp === 'monkey') {
     ell(-22, hy + 2, 10, 11, '#8a5a33', 4); ell(-22, hy + 2, 5, 6, '#e9c9a0', 0);
-    ell(2, hy, 24, 23, '#8a5a33', 5);
+    headBall(2, hy, 24, 23, '#8a5a33');
     shape(() => { ctx.moveTo(10, hy - 16); ctx.quadraticCurveTo(-4, hy - 18, -2, hy - 2); ctx.quadraticCurveTo(-4, hy + 18, 14, hy + 18); ctx.quadraticCurveTo(30, hy + 18, 28, hy + 2); ctx.quadraticCurveTo(30, hy - 18, 10, hy - 16); }, '#e9c9a0', 3.5);
     animalFace(p, t, 6, 18, hy - 5, hy + 10);
     ctx.save(); ctx.translate(2, hy - 22); ctx.rotate(0.15);
@@ -131,7 +131,7 @@ function drawHead2(sp, hy, p, t) {
   } else if (sp === 'lion') {
     const n = 12;
     for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.3; ell(Math.cos(a) * 26, hy + Math.sin(a) * 26, 12, 12, '#a8622e', 3.5); }
-    ell(2, hy, 24, 23, '#d9a441', 5);
+    headBall(2, hy, 24, 23, '#d9a441');
     shape(() => { ctx.moveTo(6, hy + 2); ctx.quadraticCurveTo(24, hy - 2, 30, hy + 8); ctx.quadraticCurveTo(20, hy + 20, 6, hy + 16); ctx.closePath(); }, '#f1dcb0', 3.5);
     shape(() => { ctx.moveTo(24, hy + 1); ctx.lineTo(32, hy + 1); ctx.lineTo(28, hy + 7); ctx.closePath(); }, '#5a2a14', 2);
     animalFace(p, t, 4, 16, hy - 6, hy + 13);
@@ -141,7 +141,7 @@ function drawHead2(sp, hy, p, t) {
     ctx.restore();
   } else if (sp === 'dragon') {
     for (const [ex, rot] of [[-10, -0.5], [6, -0.1]]) { ctx.save(); ctx.translate(ex, hy - 18); ctx.rotate(rot); shape(() => { ctx.moveTo(-5, 4); ctx.quadraticCurveTo(-4, -10, 2, -18); ctx.quadraticCurveTo(4, -8, 5, 4); ctx.closePath(); }, '#f6ecd8', 3); ctx.restore(); }
-    ell(0, hy, 24, 22, '#d9532f', 5);
+    headBall(0, hy, 24, 22, '#d9532f');
     shape(() => { ctx.moveTo(4, hy - 4); ctx.quadraticCurveTo(28, hy - 8, 36, hy + 6); ctx.quadraticCurveTo(26, hy + 20, 4, hy + 16); ctx.closePath(); }, '#e86a3f', 4);
     ell(30, hy + 2, 2, 2, INK, 0);
     animalFace(p, t, 2, 14, hy - 7, hy + 13);
@@ -149,7 +149,7 @@ function drawHead2(sp, hy, p, t) {
   } else if (sp === 'unicorn') {
     const cols = ['#ff7a7a', '#ffb347', '#ffe066', '#8fd17a', '#7ec8ff', '#b48cff'];
     cols.forEach((c, i) => ell(-16 + i * 2, hy - 12 + i * 5, 9, 7, c, 2, -0.5));
-    ell(2, hy, 23, 22, '#fbf7ee', 5);
+    headBall(2, hy, 23, 22, '#fbf7ee');
     ell(22, hy + 8, 12, 10, '#fbf7ee', 4); ell(28, hy + 9, 1.8, 2.5, INK, 0);
     shape(() => { ctx.moveTo(-2, hy - 18); ctx.lineTo(10, hy - 50); ctx.lineTo(10, hy - 16); ctx.closePath(); }, '#f1c94a', 3);
     ctx.strokeStyle = 'rgba(120,80,20,.6)'; ctx.lineWidth = 1.5; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(1 + i * 2, hy - 18 - i * 8); ctx.lineTo(10, hy - 22 - i * 8); ctx.stroke(); }

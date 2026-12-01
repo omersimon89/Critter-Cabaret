@@ -31,7 +31,7 @@ const cloudName = () => (cloud.user && (cloud.user.displayName || cloud.pendingN
 const boardId = key => key.replace(':', '_');
 function recordFight(g, gr) {
   S.newTime = false;
-  if (NP !== 1 || g.daily || !ACT_ORDER.includes(g.type)) return; // only solo boss wins count
+  if (NP !== 1 || g.daily || !lbBosses().includes(g.type)) return; // only solo boss wins count
   const key = g.type + ':' + g.diff, prev = save.bestTime[key], time = Math.round(g.time * 100) / 100;
   if (prev && prev.t <= time) return;
   save.bestTime[key] = { t: time, gr, char: g.players[0].char };
@@ -51,7 +51,9 @@ function submitScore(key, rec) {
 function pushBestTimes() { for (const k in save.bestTime) submitScore(k, save.bestTime[k]); }
 
 const LB = { boss: 0, diff: 1, cache: {}, from: 'menu' };
-const lbKey = () => ACT_ORDER[LB.boss] + ':' + LB.diff;
+// the secret boss joins the list once its island is open
+const lbBosses = () => typeof ICE_I !== 'undefined' && islandOpen(ICE_I) ? [...ACT_ORDER, 'frost'] : ACT_ORDER;
+const lbKey = () => lbBosses()[LB.boss % lbBosses().length] + ':' + LB.diff;
 function goBoard(from) { LB.from = from; S.mode = 'board'; S.menu = null; S.fade = 1; sfx.ok(); lbFetch(); }
 function leaveBoard() { sfx.sel(); if (LB.from === 'world') { S.mode = 'world'; S.menu = null; S.fade = 1; } else goMenu(); }
 function lbFetch(force) {
@@ -65,7 +67,8 @@ function lbFetch(force) {
     .catch(e => { LB.cache[key] = { state: 'err', at: Date.now(), rows: [], err: e.code || e.message }; });
 }
 function lbStep(db, dd) {
-  if (db) LB.boss = (LB.boss + db + ACT_ORDER.length) % ACT_ORDER.length;
+  const n = lbBosses().length;
+  if (db) LB.boss = (LB.boss % n + db + n) % n;
   if (dd) LB.diff = (LB.diff + dd + 3) % 3;
   sfx.sel(); lbFetch();
 }
@@ -91,7 +94,8 @@ function drawBoard(t) {
   rrect(40, 18, W - 80, 684, 14, PAPER, 6);
   hit(40, 18, W - 80, 684, () => {});
   outlinedText('ONLINE LEADERBOARD', W / 2, 58, 42, '#c8323a', 'center', FONT_D, 0.01);
-  const type = ACT_ORDER[LB.boss], key = lbKey();
+  const list = lbBosses(); LB.boss %= list.length;
+  const type = list[LB.boss], key = lbKey();
   // the boss, with arrows to change it
   rrect(70, 96, 360, 380, 10, BOSSES[type].color, 4);
   drawBossBox(type, 74, 100, 352, 372, 0.42, t);
@@ -99,7 +103,7 @@ function drawBoard(t) {
   ctx.font = `15px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'center'; ctx.fillText(BOSSES[type].venue, 250, 538, 340);
   if (button('◀', 70, 560, 80, 50, false, () => lbStep(-1, 0), 28)) {}
   if (button('▶', 350, 560, 80, 50, false, () => lbStep(1, 0), 28)) {}
-  ctx.font = `16px ${FONT_B}`; ctx.fillStyle = INK; ctx.fillText((LB.boss + 1) + ' / ' + ACT_ORDER.length, 250, 586);
+  ctx.font = `16px ${FONT_B}`; ctx.fillStyle = INK; ctx.fillText((LB.boss + 1) + ' / ' + list.length, 250, 586);
   // difficulty tabs
   DIFFS.forEach((d, i) => button(d.name.toUpperCase(), 470 + i * 246, 96, 230, 50, LB.diff === i, () => lbStep(0, i - LB.diff), 24));
   // the top 10
@@ -277,7 +281,7 @@ function filmIslands(k, t) {
 function filmTheEnd(k, t) {
   const s = k - 34;
   sunburst(t, '#e6b34a', '#d7963a');
-  CHAR_ORDER.forEach((c, i) => drawDancer(c, 60 + i * 83, 640, 0.95, t + i * 0.4, i % 2 ? -1 : 1));
+  CHAR_ORDER.slice(0, 15).forEach((c, i) => drawDancer(c, 60 + i * 83, 640, 0.95, t + i * 0.4, i % 2 ? -1 : 1));
   curtains(1 - ease(s / 1.6));
   if (s > 1.2) { const a = clamp((s - 1.2) * 2, 0, 1); ctx.save(); ctx.globalAlpha = a; outlinedText('THE END', W / 2 + 6, H / 2 - 24, 140, INK, 'center', FONT_D, 2); outlinedText('THE END', W / 2, H / 2 - 30, 140, '#ffe066', 'center', FONT_D, 14); ctx.restore(); }
 }
@@ -343,7 +347,8 @@ function askSecretCode() {
   const n = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (secretHash('critter-cabaret:' + n) === SECRET_HASH) {
     save.allIslands = !save.allIslands; persist();
-    toast(save.allIslands ? 'ALL ISLANDS OPEN!' : 'Islands are back to normal'); sfx.card();
+    toast(save.allIslands ? 'ALL ISLANDS AND STARS UNLOCKED!' : 'Islands and stars are back to normal'); sfx.card();
+    if (!save.allIslands && !owns((S.chars && S.chars[0]) || 'panda')) { S.chars = ['panda']; save.lastStar = 'panda'; persist(); }
     if (typeof buildWorld === 'function') buildWorld();
   } else { toast('Wrong code'); sfx.hurt(); }
 }

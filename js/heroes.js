@@ -40,6 +40,32 @@ function drawHero(p, t, opts = {}) {
   const sp = SPECIES[p.char] ? p.char : 'panda';
   drawAnimal(p, t, opts, sp);
 }
+// a round head with soft shading underneath and a shine on top
+function headBall(x, y, rx, ry, col) {
+  ell(x, y, rx, ry, col, 0);
+  ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.clip();
+  ctx.globalAlpha = 0.17; ell(x - rx * 0.5, y + ry * 0.8, rx * 1.15, ry * 0.7, INK, 0);
+  ctx.restore();
+  ell(x, y, rx, ry, null, 5);
+  shine(x - rx * 0.38, y - ry * 0.55, rx * 0.3, ry * 0.16, 0.42, -0.45);
+}
+// arms and legs with an ink outline, so coloured limbs read clearly
+function limb(x1, y1, cx, cy, x2, y2, w, col) {
+  if (col === INK) { hose(x1, y1, cx, cy, x2, y2, w + 1, INK); return; }
+  hose(x1, y1, cx, cy, x2, y2, w + 4, INK); hose(x1, y1, cx, cy, x2, y2, w - 0.5, col);
+}
+// a pear-shaped torso with a belly patch, soft shading on the back and a shine on the front
+function drawTorso(cy, tw, th, body, belly) {
+  const top = cy - th, bot = cy + th;
+  const path = () => { ctx.moveTo(0, top); ctx.bezierCurveTo(tw * 0.95, top, tw * 1.18, bot - th * 0.45, tw * 0.92, bot - 3); ctx.quadraticCurveTo(0, bot + 6, -tw * 0.92, bot - 3); ctx.bezierCurveTo(-tw * 1.18, bot - th * 0.45, -tw * 0.95, top, 0, top); ctx.closePath(); };
+  shape(path, body, 0);
+  ctx.save(); ctx.beginPath(); path(); ctx.clip();
+  ell(4, cy + 3, tw * 0.64, th - 5, belly, 0);
+  ctx.globalAlpha = 0.2; ell(-tw * 1.05, cy + 6, tw * 0.75, th * 1.3, INK, 0);
+  ctx.restore();
+  shape(path, null, 4.5);
+  shine(tw * 0.4, top + th * 0.5, 3.5, 8, 0.38, -0.25);
+}
 // a shared rubber-hose body; each species supplies its own head, back and extras
 function drawAnimal(p, t, opts, sp) {
   const S_ = SPECIES[sp];
@@ -90,14 +116,18 @@ function drawAnimal(p, t, opts, sp) {
   else if (run) { fA = [Math.sin(ph) * 20, -Math.max(0, Math.cos(ph)) * 12]; fB = [-Math.sin(ph) * 20, -Math.max(0, -Math.cos(ph)) * 12]; }
   else { fA = [-9, 0]; fB = [9, 0]; }
   for (const [fx, fy] of [fA, fB]) {
-    hose(fx > 0 ? 6 : -6, bodyBot + 2, fx * 0.4 + 6, (bodyBot + fy) / 2, fx, fy - 6, 7, S_.arm);
+    limb(fx > 0 ? 6 : -6, bodyBot + 2, fx * 0.4 + 6, (bodyBot + fy) / 2, fx, fy - 6, 7, S_.arm);
     if (sp === 'penguin') shape(() => { ctx.moveTo(fx - 6, fy - 3); ctx.lineTo(fx + 18, fy - 3); ctx.lineTo(fx + 12, fy - 10); ctx.lineTo(fx - 4, fy - 10); ctx.closePath(); }, S_.shoe, 3);
-    else { ell(fx + 5, fy - 5, 12, 7, S_.shoe, 3.5); shine(fx + 8, fy - 8, 5, 2, 0.35, 0); }
+    else {
+      ell(fx + 5, fy - 5, 13, 7.5, S_.shoe, 3.5);
+      ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(fx + 5, fy - 5, 10, 4.5, 0, 0.35, Math.PI - 0.35); ctx.stroke(); // the sole
+      shine(fx + 9, fy - 8, 5, 2, 0.4, 0);
+    }
   }
   // back arm
   const sh = bodyTop + 12, swing = run ? Math.sin(ph) * 14 : 0;
-  hose(-10, sh, -20, sh + 10, -22 - swing, sh + 22, 7, S_.arm);
-  glove(-22 - swing, sh + 24, 8);
+  limb(-10, sh, -20, sh + 10, -22 - swing, sh + 22, 7, S_.arm);
+  glove(-22 - swing, sh + 24, 8, Math.PI / 2); // the cuff points back up the arm
   if (sp === 'kangaroo') ell(-22 - swing, sh + 24, 11, 10, '#c8323a', 3.5);
   // turtle shell sits on the back
   if (sp === 'turtle') {
@@ -109,8 +139,7 @@ function drawAnimal(p, t, opts, sp) {
   }
   // torso + belly
   const tw = sp === 'penguin' ? 20 : 17;
-  ell(0, (bodyTop + bodyBot) / 2, tw, (bodyBot - bodyTop) / 2 + 4, S_.body, 4.5);
-  ell(4, (bodyTop + bodyBot) / 2 + 3, tw * 0.62, (bodyBot - bodyTop) / 2 - 2, S_.belly, 0);
+  drawTorso((bodyTop + bodyBot) / 2, tw, (bodyBot - bodyTop) / 2 + 4, S_.body, S_.belly);
   if (sp === 'turtle') { ctx.strokeStyle = 'rgba(120,90,20,.6)'; ctx.lineWidth = 2; for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(-4, (bodyTop + bodyBot) / 2 + k * 9); ctx.lineTo(12, (bodyTop + bodyBot) / 2 + k * 9); ctx.stroke(); } }
   // neckwear
   if (sp === 'panda') shape(() => { ctx.moveTo(2, bodyTop + 2); ctx.lineTo(-9, bodyTop - 5); ctx.lineTo(-9, bodyTop + 9); ctx.closePath(); ctx.moveTo(2, bodyTop + 2); ctx.lineTo(13, bodyTop - 5); ctx.lineTo(13, bodyTop + 9); ctx.closePath(); }, '#c8323a', 3);
@@ -125,7 +154,7 @@ function drawAnimal(p, t, opts, sp) {
   let ax = p.aimX ?? 1, ay = p.aimY ?? 0;
   if (opts.idle) { ax = 0.6; ay = 0.4; }
   const lax = ax * f, hx = 10 + lax * 28, hy2 = sh + 4 + ay * 28;
-  hose(8, sh, 10 + lax * 14, sh + 8 + ay * 10, hx, hy2, 7, S_.arm);
+  limb(8, sh, 10 + lax * 14, sh + 8 + ay * 10, hx, hy2, 7, S_.arm);
   glove(hx, hy2, 9, Math.atan2(ay, lax), true);
   if (sp === 'kangaroo') { ell(hx + lax * 4, hy2 + ay * 4, 12, 11, '#c8323a', 3.5); shine(hx + lax * 4 + 3, hy2 + ay * 4 - 4, 4, 2, 0.5); }
   if (p.shootT > 0) { ctx.save(); ctx.translate(hx + lax * 22, hy2 + ay * 22); ctx.rotate(t * 30); star4(0, 0, 13, CHARS[sp].shot[0]); ctx.restore(); }
@@ -146,6 +175,8 @@ function animalFace(p, t, e1, e2, ey, mouthY, opts = {}) {
   const blink = (Math.floor(t * 10 + e1) % 39) === 0;
   pieEye(e1, ey, 6, 9, 0.8, p.aimY || 0, { lw: 3, closed: blink });
   pieEye(e2, ey, 6, 9, 0.8, p.aimY || 0, { lw: 3, closed: blink });
+  // rosy cheek
+  ctx.save(); ctx.globalAlpha = 0.32; ell(e2 + 8, ey + 12, 5.5, 3.5, '#ff5a6e', 0); ctx.restore();
   if (opts.noMouth) return;
   ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.beginPath();
   if (p.hurtFace > 0) { ctx.moveTo(e1, mouthY + 4); ctx.quadraticCurveTo((e1 + e2) / 2 + 2, mouthY - 2, e2 + 3, mouthY + 4); }
@@ -156,7 +187,7 @@ function drawAnimalHead(sp, hy, p, t) {
   if (typeof drawHead2 === 'function' && drawHead2(sp, hy, p, t)) return;
   if (sp === 'panda') {
     for (const ex of [-16, 14]) ell(ex, hy - 22, 10, 10, '#1d1a1c', 4);
-    ell(0, hy, 27, 25, '#fbf7ee', 5);
+    headBall(0, hy, 27, 25, '#fbf7ee');
     ell(6, hy - 3, 8, 11, '#1d1a1c', 0, -0.3); ell(19, hy - 3, 7, 10, '#1d1a1c', 0, 0.3);
     if (p.dead) animalFace(p, t, 6, 19, hy - 3, 0, { xcol: '#fbf7ee' });
     else { pieEye(6, hy - 3, 4.5, 7, 0.8, p.aimY || 0, { lw: 0 }); pieEye(19, hy - 3, 4.2, 6.5, 0.8, p.aimY || 0, { lw: 0 }); }
@@ -165,8 +196,7 @@ function drawAnimalHead(sp, hy, p, t) {
     if (p.hurtFace > 0) { ctx.moveTo(8, hy + 17); ctx.quadraticCurveTo(14, hy + 12, 21, hy + 17); } else { ctx.moveTo(8, hy + 13); ctx.quadraticCurveTo(15, hy + 20, 23, hy + 13); }
     ctx.stroke();
   } else if (sp === 'turtle') {
-    ell(4, hy + 2, 26, 23, '#7fbf5a', 5);
-    shine(-6, hy - 8, 6, 4, 0.35);
+    headBall(4, hy + 2, 26, 23, '#7fbf5a');
     animalFace(p, t, 6, 18, hy - 2, hy + 12);
     ell(25, hy + 3, 2, 2, INK, 0);
     // straw boater hat
@@ -177,12 +207,12 @@ function drawAnimalHead(sp, hy, p, t) {
     ctx.restore();
   } else if (sp === 'fox') {
     for (const [ex, rot] of [[-14, -0.35], [12, 0.3]]) { ctx.save(); ctx.translate(ex, hy - 18); ctx.rotate(rot); shape(() => { ctx.moveTo(-10, 6); ctx.lineTo(0, -22); ctx.lineTo(10, 6); ctx.closePath(); }, '#e2742f', 4); shape(() => { ctx.moveTo(-5, 3); ctx.lineTo(0, -12); ctx.lineTo(5, 3); ctx.closePath(); }, '#3a2614', 0); ctx.restore(); }
-    ell(0, hy, 25, 23, '#e2742f', 5);
+    headBall(0, hy, 25, 23, '#e2742f');
     shape(() => { ctx.moveTo(-4, hy + 4); ctx.quadraticCurveTo(14, hy - 4, 34, hy + 6); ctx.quadraticCurveTo(20, hy + 22, -2, hy + 20); ctx.closePath(); }, '#fbf7ee', 4);
     ell(33, hy + 5, 5, 4, INK, 0);
     animalFace(p, t, 5, 17, hy - 6, hy + 13);
   } else if (sp === 'penguin') {
-    ell(0, hy, 25, 24, '#1f2433', 5);
+    headBall(0, hy, 25, 24, '#1f2433');
     shape(() => { ctx.moveTo(-2, hy - 12); ctx.quadraticCurveTo(10, hy - 20, 22, hy - 12); ctx.quadraticCurveTo(26, hy + 4, 18, hy + 16); ctx.quadraticCurveTo(6, hy + 22, -2, hy + 12); ctx.quadraticCurveTo(-6, hy, -2, hy - 12); }, '#fbf7ee', 0);
     animalFace(p, t, 6, 17, hy - 4, 0, { noMouth: true });
     shape(() => { ctx.moveTo(18, hy + 3); ctx.lineTo(34, hy + 7); ctx.lineTo(18, hy + 12); ctx.closePath(); }, '#f19a2a', 3);
@@ -194,7 +224,7 @@ function drawAnimalHead(sp, hy, p, t) {
     // big floppy ears behind the head
     const flap = Math.sin(t * 3) * 0.08;
     for (const [ex, s] of [[-22, 1], [20, 0.8]]) { ctx.save(); ctx.translate(ex, hy); ctx.rotate(flap * (ex < 0 ? -1 : 1)); ell(0, 2, 18 * s, 24 * s, '#9aa3ad', 4.5); ell(0, 3, 11 * s, 16 * s, '#e0b0b0', 0); ctx.restore(); }
-    ell(2, hy, 25, 24, '#9aa3ad', 5);
+    headBall(2, hy, 25, 24, '#9aa3ad');
     // curling trunk
     ctx.lineCap = 'round';
     ctx.strokeStyle = INK; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(18, hy + 2); ctx.quadraticCurveTo(36, hy + 10, 34, hy + 26); ctx.quadraticCurveTo(32, hy + 34, 40, hy + 32); ctx.stroke();
@@ -208,7 +238,7 @@ function drawAnimalHead(sp, hy, p, t) {
     ctx.restore();
   } else if (sp === 'owl') {
     for (const ex of [-14, 14]) shape(() => { ctx.moveTo(ex - 8, hy - 16); ctx.lineTo(ex + (ex < 0 ? -6 : 6), hy - 34); ctx.lineTo(ex + 8, hy - 18); ctx.closePath(); }, '#8a5a33', 3.5);
-    ell(2, hy, 27, 25, '#8a5a33', 5);
+    headBall(2, hy, 27, 25, '#8a5a33');
     // facial discs around the eyes
     for (const ex of [-4, 16]) ell(ex, hy - 2, 12, 13, '#f1dcb0', 2.5);
     if (p.dead) animalFace(p, t, -4, 16, hy - 2, 0);
@@ -216,7 +246,7 @@ function drawAnimalHead(sp, hy, p, t) {
     shape(() => { ctx.moveTo(4, hy + 6); ctx.lineTo(12, hy + 6); ctx.lineTo(8, hy + 16); ctx.closePath(); }, '#e0a030', 2.5);
   } else if (sp === 'raccoon') {
     for (const ex of [-16, 12]) ell(ex, hy - 20, 9, 9, '#7d7f86', 4);
-    ell(2, hy, 26, 24, '#7d7f86', 5);
+    headBall(2, hy, 26, 24, '#7d7f86');
     shape(() => { ctx.moveTo(4, hy + 2); ctx.quadraticCurveTo(18, hy - 2, 32, hy + 6); ctx.quadraticCurveTo(22, hy + 20, 2, hy + 18); ctx.closePath(); }, '#e9e9e9', 3.5);
     // the bandit mask
     rrect(-6, hy - 12, 32, 16, 8, '#1d1a1c', 0);
@@ -231,7 +261,7 @@ function drawAnimalHead(sp, hy, p, t) {
     ctx.restore();
   } else if (sp === 'kangaroo') {
     for (const [ex, rot] of [[-12, -0.25], [8, 0.15]]) { ctx.save(); ctx.translate(ex, hy - 20); ctx.rotate(rot); ell(0, -10, 7, 17, '#c98a4b', 4); ell(0, -10, 3.5, 11, '#e0b0b0', 0); ctx.restore(); }
-    ell(0, hy, 23, 22, '#c98a4b', 5);
+    headBall(0, hy, 23, 22, '#c98a4b');
     shape(() => { ctx.moveTo(6, hy - 2); ctx.quadraticCurveTo(26, hy - 6, 34, hy + 6); ctx.quadraticCurveTo(26, hy + 18, 6, hy + 14); ctx.closePath(); }, '#d9a46a', 4);
     ell(33, hy + 3, 4, 3.5, INK, 0);
     animalFace(p, t, 2, 14, hy - 6, hy + 12);

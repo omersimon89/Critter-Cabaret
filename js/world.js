@@ -555,9 +555,9 @@ function drawMiniMap() {
   const mx = W - 190, my = 16, s = 170 / WW;
   rrect(mx - 6, my - 6, WW * s + 12, WH * s + 12, 8, 'rgba(243,227,195,.85)', 3);
   ctx.fillStyle = '#4f8f99'; ctx.fillRect(mx, my, WW * s, WH * s);
-  ISLANDS.forEach((il, i) => { ctx.fillStyle = islandOpen(i) ? il.grass : '#5a5466'; for (const [cx, cy, rx, ry] of il.blobs) { ctx.beginPath(); ctx.ellipse(mx + cx * s, my + cy * s, rx * s, ry * s, 0, 0, TAU); ctx.fill(); } });
-  for (const br of BRIDGES) { ctx.strokeStyle = bridgeOpen(br) ? '#a8703a' : '#3a3346'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mx + br.a.x * s, my + br.a.y * s); ctx.lineTo(mx + br.b.x * s, my + br.b.y * s); ctx.stroke(); }
-  for (const n of NODES) { ctx.fillStyle = n.boss ? (save.beaten[n.boss] ? '#ffe066' : '#c8323a') : '#fbf7ee'; ctx.beginPath(); ctx.arc(mx + n.x * s, my + n.y * s, 4, 0, TAU); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke(); }
+  ISLANDS.forEach((il, i) => { if (il.secret && !islandOpen(i)) return; ctx.fillStyle = islandOpen(i) ? il.grass : '#5a5466'; for (const [cx, cy, rx, ry] of il.blobs) { ctx.beginPath(); ctx.ellipse(mx + cx * s, my + cy * s, rx * s, ry * s, 0, 0, TAU); ctx.fill(); } });
+  for (const br of BRIDGES) { if (br.secret && !bridgeOpen(br)) continue; ctx.strokeStyle = bridgeOpen(br) ? '#a8703a' : '#3a3346'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mx + br.a.x * s, my + br.a.y * s); ctx.lineTo(mx + br.b.x * s, my + br.b.y * s); ctx.stroke(); }
+  for (const n of NODES) { if (n.secret && !islandOpen(ICE_I)) continue; ctx.fillStyle = n.boss ? (save.beaten[n.boss] ? '#ffe066' : '#c8323a') : '#fbf7ee'; ctx.beginPath(); ctx.arc(mx + n.x * s, my + n.y * s, 4, 0, TAU); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke(); }
   ctx.fillStyle = '#ff9a1f'; ctx.beginPath(); ctx.arc(mx + W_ST.x * s, my + W_ST.y * s, 4 + Math.sin(T * 8), 0, TAU); ctx.fill(); ctx.stroke();
 }
 // click-to-walk support: steer toward a tapped spot
@@ -729,6 +729,7 @@ function drawPostie(n, t) {
 // ---- bridges: a closed gate until the island before is cleared ----
 function drawBridgeGates(t) {
   for (const br of BRIDGES) {
+    if (br.secret) continue; // the frozen bridge draws itself (frost.js)
     const open = bridgeOpen(br), ang = Math.atan2(br.b.y - br.a.y, br.b.x - br.a.x);
     const gx = br.a.x + Math.cos(ang) * 60, gy = br.a.y + Math.sin(ang) * 60, nx = Math.cos(ang + Math.PI / 2), ny = Math.sin(ang + Math.PI / 2);
     const posts = [-1, 1].map(s => ({ x: gx + nx * 40 * s, y: gy + ny * 40 * s }));
@@ -750,6 +751,7 @@ function drawBridgeGates(t) {
 function drawIslandFog(t) {
   ISLANDS.forEach((il, i) => {
     if (islandOpen(i)) return;
+    if (il.secret) { drawSecretFog(il, t); return; }
     ctx.save();
     landPath(ctx, 1.08, il.blobs); ctx.fillStyle = 'rgba(32,26,48,.58)'; ctx.fill();
     ctx.clip();
