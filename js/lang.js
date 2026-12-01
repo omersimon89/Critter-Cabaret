@@ -213,6 +213,8 @@ const HE = {
   'Chill out, kid. Nobody beats Papa Chill at his own bar. Nobody!': 'תירגע, ילד. אף אחד לא מנצח את אבא קריר בבר שלו. אף אחד!',
   'Brr-avo... You melted my icy old heart. Fine, the drinks are on the house.': 'ברררראבו... המסת לי את הלב הקפוא. טוב, השתייה על חשבון הבית.',
   'And from that day on, the coolest seat at the Critter Cabaret belonged to the Ice King.': 'ומאותו יום, המקום הכי קריר בקברט החיות היה שייך למלך הקרח.',
+  'Trying again...': 'מנסה שוב...', 'Could not reach the online server': 'אין חיבור לשרת האונליין',
+  '. Check the internet, or try another Wi-Fi or mobile data.': '. בדקו את האינטרנט, או נסו Wi-Fi אחר או גלישה סלולרית.',
   // ---- secret code ----
   'Type the secret code': 'הקלידו את הקוד הסודי', 'ALL ISLANDS OPEN!': 'כל האיים פתוחים!', 'Islands are back to normal': 'האיים חזרו לרגיל', 'Wrong code': 'קוד שגוי', 'ALL ISLANDS': 'כל האיים',
   // ---- story ----

@@ -11,15 +11,20 @@ const codeToId = c => 'critter-cabaret-room-' + c.toLowerCase();
 // every sound the host plays is queued so the guests hear it too
 for (const k of Object.keys(sfx)) { const f = sfx[k]; sfx[k] = function () { if (NET.role === 'host' && NET.guests.length && NET.sfxQ.length < 30) NET.sfxQ.push(k); return f.apply(this, arguments); }; }
 
-function loadPeer(cb) {
+// two places to download the online library from, in case one is blocked
+const PEER_URLS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+function loadPeer(cb, i = 0) {
   if (window.Peer) return cb();
+  if (i >= PEER_URLS.length) { NET.status = 'Could not load the online library. Check the internet connection.'; return; }
   NET.status = 'Loading the online library...';
   const s = document.createElement('script');
-  s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-  s.onload = cb;
-  s.onerror = () => { NET.status = 'Could not load the online library. Check the internet connection.'; };
+  s.src = PEER_URLS[i];
+  s.onload = () => window.Peer ? cb() : loadPeer(cb, i + 1);
+  s.onerror = () => loadPeer(cb, i + 1);
   document.head.appendChild(s);
 }
+const PEER_RETRY = ['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id'];
+const newRoomCode = () => Array.from({ length: 4 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
 function netReset() {
   for (const g of NET.guests) { try { g.conn.close(); } catch (e) {} }
   try { if (NET.conn) NET.conn.close(); } catch (e) {}
@@ -40,12 +45,29 @@ function netReslot() {
 function hostGame() {
   netReset();
   NET.role = 'host';
-  NET.code = Array.from({ length: 4 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
+  NET.code = newRoomCode();
   NET.status = 'Opening a room...';
   NP = 1;
-  loadPeer(() => {
+  loadPeer(() => openRoom(1));
+}
+// opening a room tries up to 4 times (a busy server or a taken code just gets a fresh try)
+function openRoom(attempt) {
+  if (NET.role !== 'host') return;
+  {
+    try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
     const peer = new Peer(codeToId(NET.code)); NET.peer = peer;
-    peer.on('open', () => { NET.status = 'Room is open! Tell your friends this code:'; });
+    const retry = why => {
+      if (NET.peer !== peer || peer.open) return;
+      try { peer.destroy(); } catch (e) {}
+      if (attempt >= 4) { NET.status = 'Could not reach the online server (' + why + '). Check the internet, or try another Wi-Fi or mobile data.'; return; }
+      NET.code = newRoomCode(); NET.status = 'Trying again... (' + (attempt + 1) + ' / 4)';
+      setTimeout(() => openRoom(attempt + 1), 1200);
+    };
+    const timer = setTimeout(() => retry('timeout'), 9000);
+    let opened = false;
+    peer.on('open', () => { opened = true; clearTimeout(timer); NET.status = 'Room is open! Tell your friends this code:'; });
+    // a room that was open and lost the server for a moment just reconnects (friends already joined stay connected)
+    peer.on('disconnected', () => { if (opened && NET.peer === peer && !peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1000); });
     peer.on('connection', conn => {
       const gst = { conn, slot: 0, char: 'turtle', held: {}, count: {}, seen: {}, gone: false };
       conn.on('data', d => {
@@ -73,15 +95,21 @@ function hostGame() {
       conn.on('close', left);
       conn.on('error', left);
     });
-    peer.on('error', e => { NET.status = e.type === 'unavailable-id' ? 'That room code is taken. Try hosting again.' : 'Connection problem: ' + e.type; });
-  });
+    peer.on('error', e => {
+      if (!opened && PEER_RETRY.includes(e.type)) { clearTimeout(timer); retry(e.type); return; }
+      if (opened && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) return; // handled by reconnect
+      NET.status = 'Connection problem: ' + e.type;
+    });
+  }
 }
-function joinGame(code) {
+function joinGame(code, attempt = 1) {
   netReset();
   NET.role = 'guest'; NET.code = code;
-  NET.status = 'Looking for room ' + code + '...';
+  NET.status = attempt > 1 ? 'Trying again... (' + attempt + ' / 3)' : 'Looking for room ' + code + '...';
   loadPeer(() => {
     const peer = new Peer(); NET.peer = peer;
+    // the online server did not answer: try again a couple of times before giving up
+    peer.on('error', e => { if (!peer.open && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type) && attempt < 3) setTimeout(() => { if (NET.peer === peer) joinGame(code, attempt + 1); }, 1200); });
     peer.on('open', () => {
       const conn = peer.connect(codeToId(code), { reliable: true }); NET.conn = conn;
       conn.on('open', () => { NET.connected = true; conn.send({ t: 'hello', char: S.onlineChar, level: levelOf(S.onlineChar) }); NET.status = 'Connected!'; S.mode = 'netguest'; S.fade = 1; });
@@ -90,7 +118,10 @@ function joinGame(code) {
       conn.on('close', lost);
       conn.on('error', lost);
     });
-    peer.on('error', e => { NET.status = e.type === 'peer-unavailable' ? 'No open room with code ' + code + '.' : 'Connection problem: ' + e.type; NET.role = null; });
+    peer.on('error', e => {
+      if (!peer.open && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type) && attempt < 3) return; // retrying (above)
+      NET.status = e.type === 'peer-unavailable' ? 'No open room with code ' + code + '.' : e.type === 'network' ? 'Could not reach the online server (network). Check the internet, or try another Wi-Fi or mobile data.' : 'Connection problem: ' + e.type; NET.role = null;
+    });
   });
 }
 // host: guests' buttons come from the network instead of the keyboard
