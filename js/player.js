@@ -62,6 +62,7 @@ function updatePlayer(p, dt, inp) {
   // ---- EX recoil hover ----
   if (p.exT > 0) { p.exT -= dt; p.vy = 0; p.x = clamp(p.x - p.facing * 90 * dt, xLo(g), xHi(g)); return; }
   if (g.flight) { updatePlane(p, dt, inp); return; }
+  if (g.rhythm) { p.vx = 0; p.vy = 0; p.onGround = true; return; } // the rap battle is played with the arrow keys (bosses6.js)
 
   const ax = (h.right ? 1 : 0) - (h.left ? 1 : 0), ay = (h.down ? 1 : 0) - (h.up ? 1 : 0);
   p.lock = !!h.lock;
@@ -126,7 +127,7 @@ function updatePlayer(p, dt, inp) {
   const len = Math.hypot(dx, dy); dx /= len; dy /= len;
   p.aimX = dx; p.aimY = dy;
   const mx = p.x + dx * 46, my = p.y - (p.duck ? 32 : 60) + dy * 44;
-  const kit = KITS[p.char] || KITS.panda;
+  const kit = g.kitOverride || KITS[p.char] || KITS.panda; // the pirate fight hands everyone a cutlass instead
   if (pr.swap) { p.attack ^= 1; p.swapT = 1.4; sfx.sel(); }
   const att = p.attack ? kit.alt : kit;
   if (h.shoot && p.shootCd <= 0 && p.dashT <= 0) { att.fire(p, dx, dy, mx, my); p.shootCd = att.rate / (hasUp('tempo') ? 1.15 : 1); p.shootT = 0.07; p.alt = !p.alt; sfx.shoot(); }

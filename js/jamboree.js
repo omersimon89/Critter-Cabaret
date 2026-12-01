@@ -6,18 +6,19 @@ const JAM = { id: 'jamboree', grass: '#a8d070', light: 'rgba(255,245,170,.45)', 
   // the hive's corner overlaps the main island, so you can walk there (no separate islets)
   blobs: [[3820, 880, 480, 430], [4150, 1310, 280, 220]] };
 ISLANDS.push(JAM);
-const JAM_ACTS = ['scale', 'doll', 'magnet', 'toaster', 'bee'];
+const JAM_ACTS = ['scale', 'doll', 'magnet'];
 ISLAND_ACTS.push({ name: 'Jamboree Isle', acts: JAM_ACTS, after: 2 });
 ACT_ORDER.push(...JAM_ACTS);
-Object.assign(NAMES, { scale: 'Judge Tipsy Scales', doll: 'Babushka Belle', magnet: 'Maxwell Magnet', toaster: 'Toasty McCrumb', bee: 'Queen Honeybun' });
+Object.assign(NAMES, { scale: 'Judge Tipsy Scales', doll: 'Babushka Belle', magnet: 'Maxwell Magnet' });
 const JAM_BRIDGE = { from: 2, to: JAM_I, a: { x: 3040, y: 700 }, b: { x: 3440, y: 720 } };
 BRIDGES.push(JAM_BRIDGE);
 const JAM_NODES = [
   { id: 'scale', boss: 'scale', x: 3700, y: 560, label: 'The Courthouse', r: 100, draw: (n, t) => drawCourthouse(n, t) },
   { id: 'doll', boss: 'doll', x: 4080, y: 620, label: 'The Toy Shop', r: 95, draw: (n, t) => drawToyShop(n, t) },
   { id: 'magnet', boss: 'magnet', x: 4180, y: 1010, label: 'The Scrapyard', r: 100, draw: (n, t) => drawScrapyard(n, t) },
-  { id: 'toaster', boss: 'toaster', x: 3620, y: 1100, label: 'The Breakfast Diner', r: 100, draw: (n, t) => drawDiner(n, t) },
-  { id: 'bee', boss: 'bee', x: 4200, y: 1340, label: 'The Royal Hive', r: 95, draw: (n, t) => drawHive(n, t) }
+  // two extra acts (see bosses6.js): Enrique's pirate brother and the AI from the future
+  { id: 'pirate', boss: 'pirate', x: 3620, y: 1100, label: 'The Black Feather', r: 105, draw: (n, t) => drawPirateShipNode(n, t) },
+  { id: 'ai', boss: 'ai', x: 4200, y: 1340, label: 'The Time Portal', r: 95, draw: (n, t) => drawPortalNode(n, t) }
 ];
 NODES.push(...JAM_NODES);
 
@@ -142,35 +143,6 @@ function drawScrapyard(n, t) {
   ctx.save(); ctx.translate(x + 30 + sw, y - 130); ctx.strokeStyle = INK; ctx.lineWidth = 18; ctx.beginPath(); ctx.arc(0, 0, 20, Math.PI, 0); ctx.stroke(); ctx.strokeStyle = '#c8323a'; ctx.lineWidth = 11; ctx.stroke(); for (const s of [-1, 1]) rrect(s * 20 - 9, 0, 18, 12, 2, '#c9d0d6', 3); ctx.restore();
   signBoard(x, y - 264, 'SCRAPYARD', 130);
 }
-function drawDiner(n, t) {
-  const { x, y } = n;
-  ell(x, y + 6, 135, 18, 'rgba(0,0,0,.25)', 0);
-  const cg = ctx.createLinearGradient(0, y - 130, 0, y); cg.addColorStop(0, '#f3f6f8'); cg.addColorStop(1, '#9aa3ad');
-  rrect(x - 125, y - 130, 250, 120, 50, cg, 5);
-  ctx.fillStyle = '#c8323a'; ctx.fillRect(x - 120, y - 58, 240, 14); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.strokeRect(x - 120, y - 58, 240, 14);
-  for (let i = 0; i < 4; i++) rrect(x - 100 + i * 48, y - 110, 36, 40, 8, '#ffe9a8', 3);
-  rrect(x + 92, y - 100, 26, 90, 6, '#7a4a26', 3);
-  for (const wx of [-90, 90]) { ell(x + wx, y - 6, 14, 14, '#3a3631', 3); }
-  // a flashing neon sign
-  const on = Math.sin(t * 4) > -0.4;
-  rrect(x - 60, y - 178, 120, 38, 10, '#2a1608', 4);
-  ctx.font = `22px ${FONT_D}`; ctx.fillStyle = on ? '#ff5fa8' : '#7a3a5a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('DINER', x, y - 158);
-  // a slice of toast hopping on the roof
-  const hop = Math.abs(Math.sin(t * 3)) * 18;
-  ctx.save(); ctx.translate(x - 20, y - 196 - hop); rrect(-14, -14, 28, 26, [10, 10, 3, 3], '#e0a050', 3); rrect(-9, -9, 18, 18, [7, 7, 2, 2], '#f6d9a0', 0); ctx.restore();
-}
-function drawHive(n, t) {
-  const { x, y } = n;
-  ell(x, y + 6, 110, 18, 'rgba(0,0,0,.25)', 0);
-  const rings = [[96, 0], [104, 40], [96, 80], [80, 116], [56, 146], [30, 170]];
-  for (const [w, dy] of rings) { ell(x, y - 24 - dy, w, 26, '#f1b42a', 4.5); }
-  ell(x, y - 30, 24, 28, '#5a3418', 4);
-  // a little crown on top and bees buzzing around
-  ctx.save(); ctx.translate(x, y - 208); rrect(-24, -4, 48, 12, 3, '#f1c94a', 3); for (const sx of [-16, 0, 16]) shape(() => { ctx.moveTo(sx - 7, -2); ctx.lineTo(sx, -20); ctx.lineTo(sx + 7, -2); ctx.closePath(); }, '#f1c94a', 2.5); ctx.restore();
-  for (let i = 0; i < 4; i++) { const a = t * 2 + i * 1.6, bx = x + Math.cos(a) * 120, by = y - 120 + Math.sin(a * 1.3) * 60; ctx.save(); ctx.translate(bx, by); ctx.scale(0.7, 0.7); drawWorkerBeeHz({ x: 0, y: 0, vx: -Math.sin(a), flash: 0 }, t); ctx.restore(); }
-  signBoard(x, y + 30, 'ROYAL HIVE', 130);
-}
-
 // ---------- story scenes ----------
 Object.assign(SCENES, {
   pre_scale: [['scale', 'Order! Order! Every star gets weighed in my court!'], ['hero', 'Then I hope I am light on my feet!'], ['scale', 'Mind the pans, defendant. One misstep and down you go!']],
@@ -178,10 +150,6 @@ Object.assign(SCENES, {
   pre_doll: [['doll', 'Oh, a visitor! There is always a little more of me inside, dear!'], ['hero', 'Then I will just keep going until I find the last one!']],
   post_doll: [['doll', 'That was the smallest of me. You have earned a nice cup of tea.']],
   pre_magnet: [['magnet', 'You will find me simply... irresistible!'], ['hero', 'Sorry, I am not that attracted to you.']],
-  post_magnet: [['magnet', 'Positively beaten... and negatively happy about it.']],
-  pre_toaster: [['toaster', 'Rise and shine! You are toast!'], ['hero', 'Then I will butter you up first!']],
-  post_toaster: [['toaster', 'Ding! I am done. Well done, even. A little crispy, but done.']],
-  pre_bee: [['bee', 'Bow before the queen, or bee-ware the sting!'], ['hero', 'Your Majesty, I came to buzz in on the show!']],
-  post_bee: [['bee', 'You are the bee\'s knees, little star. My hive will dance for you.'], ['narr', 'Jamboree Isle is cheering! Every act there is back with the Cabaret.']]
+  post_magnet: [['magnet', 'Positively beaten... and negatively happy about it.'], ['narr', 'Jamboree Isle is cheering! Every act there is back with the Cabaret.']]
 });
 buildWorld();

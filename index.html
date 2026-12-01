@@ -90,43 +90,44 @@
 </div>
 <div id="err" hidden style="position:fixed;left:12px;right:12px;bottom:12px;z-index:9;background:#f3e3c3;color:#1b1209;border:3px solid #c8323a;border-radius:10px;padding:10px 14px;font:14px/1.4 'Courier New',monospace;white-space:pre-wrap;user-select:text;-webkit-user-select:text"></div>
 <script>
-  window.GAME_VERSION = '17'; // bump this (and the ?v= on every script below) with each update
+  window.GAME_VERSION = '18'; // bump this (and the ?v= on every script below) with each update
   // shows any startup error on screen instead of leaving a black box
   window.showErr = function (msg) { var el = document.getElementById('err'); el.hidden = false; el.textContent = 'Something went wrong:\n' + msg; };
   window.addEventListener('error', function (e) { showErr((e.message || 'Unknown error') + (e.filename ? '\n' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno : '')); });
 </script>
-<script src="js/cloud-config.js?v=17"></script>
-<script src="js/engine.js?v=17"></script>
-<script src="js/settings.js?v=17"></script>
-<script src="js/lang.js?v=17"></script>
-<script src="js/draw.js?v=17"></script>
-<script src="js/heroes.js?v=17"></script>
-<script src="js/player.js?v=17"></script>
-<script src="js/kits.js?v=17"></script>
-<script src="js/heroes2.js?v=17"></script>
-<script src="js/bosses.js?v=17"></script>
-<script src="js/bosses2.js?v=17"></script>
-<script src="js/bosses3.js?v=17"></script>
-<script src="js/bosses4.js?v=17"></script>
-<script src="js/shop.js?v=17"></script>
-<script src="js/collect.js?v=17"></script>
-<script src="js/levels.js?v=17"></script>
-<script src="js/talents.js?v=17"></script>
-<script src="js/heroes3.js?v=17"></script>
-<script src="js/saves.js?v=17"></script>
-<script src="js/stars.js?v=17"></script>
-<script src="js/world.js?v=17"></script>
-<script src="js/game.js?v=17"></script>
-<script src="js/challenges.js?v=17"></script>
-<script src="js/stages.js?v=17"></script>
-<script src="js/pvp2.js?v=17"></script>
-<script src="js/wanderers.js?v=17"></script>
-<script src="js/story.js?v=17"></script>
-<script src="js/net.js?v=17"></script>
-<script src="js/extras.js?v=17"></script>
-<script src="js/frost.js?v=17"></script>
-<script src="js/bosses5.js?v=17"></script>
-<script src="js/jamboree.js?v=17"></script>
+<script src="js/cloud-config.js?v=18"></script>
+<script src="js/engine.js?v=18"></script>
+<script src="js/settings.js?v=18"></script>
+<script src="js/lang.js?v=18"></script>
+<script src="js/draw.js?v=18"></script>
+<script src="js/heroes.js?v=18"></script>
+<script src="js/player.js?v=18"></script>
+<script src="js/kits.js?v=18"></script>
+<script src="js/heroes2.js?v=18"></script>
+<script src="js/bosses.js?v=18"></script>
+<script src="js/bosses2.js?v=18"></script>
+<script src="js/bosses3.js?v=18"></script>
+<script src="js/bosses4.js?v=18"></script>
+<script src="js/shop.js?v=18"></script>
+<script src="js/collect.js?v=18"></script>
+<script src="js/levels.js?v=18"></script>
+<script src="js/talents.js?v=18"></script>
+<script src="js/heroes3.js?v=18"></script>
+<script src="js/saves.js?v=18"></script>
+<script src="js/stars.js?v=18"></script>
+<script src="js/world.js?v=18"></script>
+<script src="js/game.js?v=18"></script>
+<script src="js/challenges.js?v=18"></script>
+<script src="js/stages.js?v=18"></script>
+<script src="js/pvp2.js?v=18"></script>
+<script src="js/wanderers.js?v=18"></script>
+<script src="js/story.js?v=18"></script>
+<script src="js/net.js?v=18"></script>
+<script src="js/extras.js?v=18"></script>
+<script src="js/frost.js?v=18"></script>
+<script src="js/bosses5.js?v=18"></script>
+<script src="js/jamboree.js?v=18"></script>
+<script src="js/bosses6.js?v=18"></script>
 <script>
   // the installable app: keep a copy of the game for offline play (needs https, or localhost while testing)
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=' + window.GAME_VERSION).catch(function () {}); });

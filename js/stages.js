@@ -56,7 +56,7 @@ function dayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getM
 function dailyInfo() {
   const key = dayKey(); let h = 7; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) | 0;
   const R = mulberry(h);
-  const pool = ACT_ORDER.filter(isUnlocked);
+  const pool = ACT_ORDER.filter(k => isUnlocked(k) && !BOSSES[k].noDaily);
   return { key, boss: pool[Math.floor(R() * pool.length)] || 'gramophone', mod: DAILY_MODS[Math.floor(R() * DAILY_MODS.length)] };
 }
 function dailyDone() { return save.dailyDone === dayKey(); }

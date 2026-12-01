@@ -1,5 +1,5 @@
 // ===== Critter Cabaret — five more acts on Jamboree Isle (original designs) =====
-// Judge Tipsy Scales (you fight standing on his two pans), Babushka Belle, Maxwell Magnet, Toasty McCrumb and Queen Honeybun.
+// Judge Tipsy Scales (you fight standing on his two pans), Babushka Belle and Maxwell Magnet.
 'use strict';
 const lob = (sx, sy, tx, ty, T, gg) => ({ vx: (tx - sx) / T, vy: (ty - sy - 0.5 * gg * T * T) / T });
 const aimAt = (sx, sy, p, sp) => { const dx = p.x - sx, dy = (p.y - 60) - sy, L = Math.hypot(dx, dy) || 1; return { vx: dx / L * sp, vy: dy / L * sp }; };
@@ -348,168 +348,6 @@ function bossMagnet(rm) {
   return b;
 }
 
-// =================================================================
-// ACT XII — TOASTY McCRUMB: a chrome toaster with popping toast, spinning butter knives and hot jam
-// =================================================================
-function drawToastHz(o) { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.t * 8); rrect(-20, -18, 40, 36, [14, 14, 4, 4], o.burnt ? '#4a3018' : '#e0a050', 3.5); rrect(-14, -12, 28, 26, [10, 10, 3, 3], o.pink ? PINK : o.burnt ? '#2a1a0c' : '#f6d9a0', 0); ctx.restore(); }
-function drawKnifeHz(o) { ctx.save(); ctx.translate(o.x + o.w / 2, o.y + o.h / 2); ctx.rotate(o.t * 16); rrect(-30, -6, 44, 12, 6, '#d9dde2', 3); rrect(14, -5, 22, 10, 4, '#7a4a26', 3); ctx.restore(); }
-function drawJamHz(o) { ctx.save(); if (o.puddle) { ctx.globalAlpha = Math.min(1, (o.life - o.t) * 2); ell(o.x + o.w / 2, o.y + o.h / 2, o.w / 2, o.h / 2 + 2, '#a3161f', 3); shine(o.x + o.w * 0.3, o.y + 4, 14, 3, 0.4, 0); } else { ctx.translate(o.x, o.y); ell(0, 0, o.r, o.r * 0.85, o.pink ? PINK : '#c8323a', 3); shine(-5, -5, 5, 3, 0.6); } ctx.restore(); }
-function drawCrumbHz(o) { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.t * 6); ctx.globalAlpha = 0.4; ell(0, 0, o.r * 1.6, o.r * 1.6, '#ff9a1f', 0); ctx.globalAlpha = 1; shape(() => { for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, r = o.r * (i % 2 ? 0.7 : 1); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); }, o.pink ? PINK : '#3a2614', 3); ctx.restore(); }
-function bossToaster(rm) {
-  const b = baseBoss({ type: 'toaster', name: 'Toasty McCrumb', x: 990, rm, pop: 0, lever: 0, hot: 0, tN: 0 });
-  b.hurt = () => [{ x: b.x, y: FLOOR - 160, r: 150 }];
-  b.contact = () => [{ x: b.x, y: FLOOR - 120, r: 130 }];
-  const toast = (n, burnt) => {
-    for (let i = 0; i < n; i++) later(b, i * 0.4 / rm, () => {
-      const p = targetP(), sx = b.x + (i % 2 ? 50 : -50), sy = FLOOR - 300, v = lob(sx, sy, clamp(p.x + rnd(-50, 50), 40, 880), FLOOR - 18, 1.1 / Math.sqrt(rm), 1500);
-      addHz({ kind: 'toast', drw: drawToastHz, x: sx, y: sy, vx: v.vx, vy: v.vy - 200, g: 1500 * 1.25, r: 20, burnt, pink: ++b.tN % 3 === 0, upd(o) { if (o.y > FLOOR - 12 && o.vy > 0) { o.dead = true; puff(o.x, FLOOR, 3, '#e0a050', 10); } } });
-      b.pop = 1; sfx.toot();
-    });
-  };
-  const knives = list => list.forEach((high, i) => later(b, i * 0.85 / rm, () => {
-    b.lever = 1; sfx.dash();
-    addHz({ kind: 'knife', drw: drawKnifeHz, shape: 'rect', x: b.x - 160, y: high ? FLOOR - 112 : FLOOR - 52, w: 60, h: 36, vx: -560 * rm, vy: 0, keep: true, upd(o) { if (o.x < -80) o.dead = true; } });
-  }));
-  const jam = n => {
-    for (let i = 0; i < n; i++) later(b, i * 0.45 / rm, () => {
-      const p = targetP(), sx = b.x - 80, sy = FLOOR - 260, v = lob(sx, sy, clamp(p.x + rnd(-80, 80), 60, 860), FLOOR - 12, 1.0 / Math.sqrt(rm), 1400);
-      addHz({ kind: 'jam', drw: drawJamHz, x: sx, y: sy, vx: v.vx, vy: v.vy, g: 1400, r: 16, pink: i === n - 1, keep: true,
-        upd(o) { if (!o.puddle && o.y > FLOOR - 12 && o.vy > 0) { o.puddle = true; o.shape = 'rect'; o.x -= 55; o.y = FLOOR - 14; o.w = 110; o.h = 14; o.noMove = true; o.pink = false; o.life = o.t + 2.4; sfx.thud(); } } });
-    });
-  };
-  const crumbs = () => {
-    b.hot = 1.4; sfx.boom();
-    for (let w = 0; w < 3; w++) later(b, 0.4 + w * 0.5 / rm, () => {
-      const n = 12, gap = rint(1, n - 2);
-      for (let i = 0; i < n; i++) { if (i === gap) continue; addHz({ kind: 'crumb', drw: drawCrumbHz, x: 40 + i * (840 / (n - 1)) + rnd(-20, 20), y: -30, vx: 0, vy: 320 * rm, r: 12, pink: i === (gap + 5) % n, upd(o) { if (o.y > FLOOR - 6) { o.dead = true; puff(o.x, FLOOR, 1, '#ff9a1f', 8); } } }); }
-    });
-  };
-  b.attack = () => {
-    const c = b.cycle;
-    if (b.phase === 1) {
-      if (c % 2) { toast(3, false); b.next = 2.5 / rm; } else { knives([false, Math.random() < 0.5, false]); b.next = 3.0 / rm; }
-    } else if (b.phase === 2) {
-      const k = c % 3;
-      if (k === 1) { jam(3); b.next = 2.8 / rm; }
-      else if (k === 2) { knives([Math.random() < 0.5, Math.random() < 0.5, Math.random() < 0.5]); toast(1, false); b.next = 3.2 / rm; }
-      else { toast(4, false); b.next = 2.6 / rm; }
-    } else {
-      const k = c % 3;
-      if (k === 1) { crumbs(); b.next = 3.2 / rm; }
-      else if (k === 2) { toast(4, true); jam(1); b.next = 2.8 / rm; }
-      else { knives([false, true, false, true]); later(b, 1.0, () => jam(2)); b.next = 3.6 / rm; }
-    }
-  };
-  b.upd = dt => {
-    b.pop = Math.max(0, b.pop - dt * 3); b.lever = Math.max(0, b.lever - dt * 3); b.hot = Math.max(0, b.hot - dt);
-    if (game && (b.phase === 3 || b.hot > 0) && Math.random() < 0.15) part({ type: 'puff', x: b.x + rnd(-70, 70), y: FLOOR - 300, vx: rnd(-20, 20), vy: -rnd(60, 120), color: 'rgba(60,50,45,.6)', size: 16, life: 1 });
-  };
-  b.draw = t => {
-    const p = game ? lookP() : { x: 300, y: FLOOR }, X = b.x + (b.alive ? 0 : Math.sin(t * 50) * 4), top = FLOOR - 290 + Math.sin(t * 3) * 3;
-    ctx.save(); if (b.flash > 0) ctx.filter = 'brightness(1.5)';
-    ell(X, FLOOR + 6, 170, 16, 'rgba(0,0,0,.3)', 0);
-    // little stubby feet
-    for (const fx of [-100, 100]) rrect(X + fx - 22, FLOOR - 26, 44, 26, [4, 4, 10, 10], '#3a3631', 4);
-    // toast peeking out of the slots
-    for (const sx of [-55, 55]) { const up = 30 + b.pop * 50; rrect(X + sx - 34, top - up, 68, up + 20, [16, 16, 0, 0], b.phase === 3 ? '#4a3018' : '#e0a050', 4); }
-    // chrome body with reflections
-    const cg = ctx.createLinearGradient(X - 160, 0, X + 160, 0); cg.addColorStop(0, '#8f979f'); cg.addColorStop(0.3, '#f3f6f8'); cg.addColorStop(0.55, '#b9c1c8'); cg.addColorStop(1, '#6f777f');
-    rrect(X - 160, top, 320, FLOOR - 26 - top, 50, cg, 6);
-    if (b.phase === 3) { ctx.save(); ctx.globalAlpha = 0.35; rrect(X - 160, top, 320, FLOOR - 26 - top, 50, '#2a1a0c', 0); ctx.restore(); }
-    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(X - 120, top + 30, 14, FLOOR - top - 110);
-    for (const sx of [-55, 55]) rrect(X + sx - 40, top - 4, 80, 18, 8, '#2a2a30', 4);
-    if (b.hot > 0) for (const sx of [-55, 55]) { ctx.save(); ctx.globalAlpha = 0.85; drawFlame(X + sx, top - 10, 2.2, t + sx, 0); ctx.restore(); }
-    // the lever on the side
-    rrect(X + 160, top + 80 + b.lever * 70, 46, 22, 8, '#c8323a', 4);
-    // face
-    const lx = clamp((p.x - X) / 500, -1, 1), ly = clamp((p.y - 60 - (top + 120)) / 300, -1, 1);
-    if (!b.alive) { ctx.strokeStyle = INK; ctx.lineWidth = 6; for (const ex of [-50, 50]) { ctx.beginPath(); ctx.moveTo(X + ex - 14, top + 100); ctx.lineTo(X + ex + 14, top + 128); ctx.moveTo(X + ex + 14, top + 100); ctx.lineTo(X + ex - 14, top + 128); ctx.stroke(); } }
-    else for (const ex of [-50, 50]) pieEye(X + ex, top + 114, 22, 28, lx, ly, { lw: 4, pcol: b.phase === 3 ? '#7a0d10' : INK });
-    for (const ex of [-50, 50]) { ctx.save(); ctx.translate(X + ex, top + 74); ctx.rotate(b.phase === 3 ? (ex < 0 ? 0.35 : -0.35) : 0); rrect(-24, -5, 48, 10, 5, INK, 0); ctx.restore(); }
-    shape(() => { ctx.moveTo(X - 70, top + 170); ctx.quadraticCurveTo(X, top + 230 + b.pop * 20, X + 70, top + 170); ctx.quadraticCurveTo(X, top + 190, X - 70, top + 170); }, '#5a1a2a', 4);
-    rrect(X - 50, top + 172, 100, 14, 3, '#fbfdff', 2);
-    ctx.restore();
-  };
-  return b;
-}
-
-// =================================================================
-// ACT XIII — QUEEN HONEYBUN: the bee queen, with worker bees, honey drops and stinger volleys
-// =================================================================
-function drawWorkerBeeHz(o, t) { ctx.save(); ctx.translate(o.x, o.y); if (o.flash > 0) ctx.filter = 'brightness(1.8)'; ctx.scale(o.vx > 0 ? -1 : 1, 1); ctx.globalAlpha = 0.7; for (const s of [-1, 1]) ell(4, -12, 9, 6 + Math.sin(t * 60) * 3, '#e8f7ff', 1.5, s * 0.5); ctx.globalAlpha = 1; ell(0, 0, 18, 13, '#f1c94a', 3); ctx.fillStyle = INK; ctx.fillRect(-4, -12, 5, 24); ctx.fillRect(6, -11, 4, 22); pieEye(-10, -3, 4, 5, -1, 0, { lw: 1.5 }); ctx.restore(); }
-function drawHoneyHz(o) { ctx.save(); if (o.puddle) { ctx.globalAlpha = Math.min(1, (o.life - o.t) * 2); ell(o.x + o.w / 2, o.y + o.h / 2, o.w / 2, o.h / 2 + 2, '#d99a1a', 3); } else { ctx.translate(o.x, o.y); shape(() => { ctx.moveTo(0, -o.r * 1.6); ctx.quadraticCurveTo(o.r * 1.1, 0, 0, o.r); ctx.quadraticCurveTo(-o.r * 1.1, 0, 0, -o.r * 1.6); }, o.pink ? PINK : '#f1b42a', 3); } ctx.restore(); }
-function drawStingerHz(o) { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(Math.atan2(o.vy, o.vx)); shape(() => { ctx.moveTo(16, 0); ctx.lineTo(-12, -6); ctx.lineTo(-12, 6); ctx.closePath(); }, o.pink ? PINK : '#3a3631', 2.5); ctx.restore(); }
-function drawCombHz(o) { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.t * 3); shape(() => { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; ctx.lineTo(Math.cos(a) * o.r, Math.sin(a) * o.r); } ctx.closePath(); }, o.pink ? PINK : '#f1b42a', 3); ell(0, 0, o.r * 0.45, o.r * 0.45, '#d99a1a', 0); ctx.restore(); }
-function bossBee(rm) {
-  const b = baseBoss({ type: 'bee', name: 'Queen Honeybun', x: 960, y: 300, rm, hx: 960, hy: 300, sting: 0, bN: 0 });
-  b.hurt = () => [{ x: b.x, y: b.y, r: 110 }];
-  b.contact = () => [{ x: b.x, y: b.y + 10, r: 85 }];
-  const bees = n => { for (let i = 0; i < n; i++) later(b, i * 0.5 / rm, () => { addHz({ kind: 'wbee', drw: drawWorkerBeeHz, x: b.x - 60, y: b.y + 40, vx: -200, vy: 0, r: 18, shootHp: 3, keep: true, life: 8,
-    onKill(o) { puff(o.x, o.y, 5, '#f1c94a', 12); },
-    upd(o, dt) { const p = targetP(), dx = p.x - o.x, dy = (p.y - 60) - o.y, L = Math.hypot(dx, dy) || 1, sp = 170 * rm; o.vx += (dx / L * sp - o.vx) * Math.min(1, dt * 1.5); o.vy += (dy / L * sp - o.vy) * Math.min(1, dt * 1.5); o.vy += Math.sin(o.t * 8) * 20; } }); sfx.toot(); }); };
-  const honey = n => { for (let i = 0; i < n; i++) later(b, i * 0.3 / rm, () => addHz({ kind: 'honey', drw: drawHoneyHz, x: rnd(60, 880), y: -30, vx: 0, vy: 260 * rm, g: 500, r: 14, pink: i === n - 1, keep: true,
-    upd(o) { if (!o.puddle && o.y > FLOOR - 12) { o.puddle = true; o.shape = 'rect'; o.x -= 50; o.y = FLOOR - 14; o.w = 100; o.h = 14; o.noMove = true; o.pink = false; o.life = o.t + 2.2; } } })); };
-  const stingers = (volleys, spread) => {
-    b.sting = 0.6 / rm;
-    for (let v = 0; v < volleys; v++) later(b, 0.6 / rm + v * 0.4 / rm, () => {
-      const p = targetP(), base = aimAt(b.x - 40, b.y + 60, p, 600 * rm), a0 = Math.atan2(base.vy, base.vx), sp = Math.hypot(base.vx, base.vy);
-      for (let i = -spread; i <= spread; i++) { const a = a0 + i * 0.16; addHz({ kind: 'sting', drw: drawStingerHz, x: b.x - 40, y: b.y + 60, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 10, pink: v === volleys - 1 && i === 0 }); }
-      sfx.shoot();
-    });
-  };
-  const combs = () => { for (let w = 0; w < 3; w++) later(b, w * 0.55 / rm, () => { const n = 11, gap = rint(1, n - 2); for (let i = 0; i < n; i++) { if (i === gap) continue; addHz({ kind: 'comb', drw: drawCombHz, x: 40 + i * 84 + rnd(-15, 15), y: -30, vx: 0, vy: 330 * rm, r: 16, pink: i === (gap + 5) % n }); } sfx.shatter(); }); };
-  b.attack = () => {
-    const c = b.cycle;
-    b.hx = rnd(860, 1050); b.hy = rnd(200, 360);
-    if (b.phase === 1) {
-      if (c % 2) { bees(3); b.next = 2.8 / rm; } else { honey(5); b.next = 2.6 / rm; }
-    } else if (b.phase === 2) {
-      const k = c % 3;
-      if (k === 1) { stingers(3, 1); b.next = 2.8 / rm; }
-      else if (k === 2) { bees(3); honey(3); b.next = 3.0 / rm; }
-      else { stingers(2, 2); b.next = 2.6 / rm; }
-    } else {
-      const k = c % 3;
-      if (k === 1) { combs(); b.next = 3.2 / rm; }
-      else if (k === 2) { bees(4); stingers(2, 1); b.next = 3.2 / rm; }
-      else { honey(4); stingers(2, 2); b.next = 3.0 / rm; }
-    }
-  };
-  b.upd = dt => {
-    b.sting = Math.max(0, b.sting - dt);
-    if (b.alive) { b.x += (b.hx - b.x) * Math.min(1, dt * 1.2); b.y += (b.hy + Math.sin(b.t * 2.5) * 24 - b.y) * Math.min(1, dt * 2); }
-    else b.y += 120 * dt;
-  };
-  b.draw = t => {
-    const p = game ? lookP() : { x: 300, y: FLOOR }, X = b.x, Y = b.y;
-    ctx.save(); if (b.flash > 0) ctx.filter = 'brightness(1.5)';
-    ell(X, FLOOR + 6, 90, 12, 'rgba(0,0,0,.22)', 0);
-    // wings
-    ctx.save(); ctx.globalAlpha = 0.75; const fl = Math.sin(t * 40) * 0.25;
-    for (const [dx, s] of [[30, 1], [70, 0.8]]) { ctx.save(); ctx.translate(X + dx, Y - 70); ctx.rotate(-0.5 + fl); ell(0, -50 * s, 40 * s, 70 * s, '#e8f7ff', 4); ctx.restore(); }
-    ctx.restore();
-    // striped body and stinger
-    shape(() => { ctx.moveTo(X + 150, Y + 40); ctx.lineTo(X + 190, Y + 70); ctx.lineTo(X + 140, Y + 70); ctx.closePath(); }, '#3a3631', 3);
-    ctx.save(); ctx.beginPath(); ctx.ellipse(X + 70, Y + 40, 100, 70, 0.15, 0, TAU); ctx.clip();
-    stripes(X - 40, Y - 40, 230, 160, ['#f1c94a', '#1b1209'], 7);
-    ctx.restore();
-    ell(X + 70, Y + 40, 100, 70, null, 5, 0.15);
-    // head with a crown and lashes
-    headBall(X - 50, Y - 10, 72, 68, '#f1c94a');
-    const lx = clamp((p.x - X) / 500, -1, 1), ly = clamp((p.y - 60 - Y) / 300, -1, 1);
-    if (!b.alive) { ctx.strokeStyle = INK; ctx.lineWidth = 6; for (const ex of [-80, -36]) { ctx.beginPath(); ctx.moveTo(X + ex - 10, Y - 30); ctx.lineTo(X + ex + 10, Y - 10); ctx.moveTo(X + ex + 10, Y - 30); ctx.lineTo(X + ex - 10, Y - 10); ctx.stroke(); } }
-    else for (const ex of [-80, -36]) { pieEye(X + ex, Y - 18, 14, 18, lx, ly, { lw: 3.5, pcol: b.phase === 3 ? '#7a0d10' : INK }); ctx.strokeStyle = INK; ctx.lineWidth = 3; for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(X + ex + k * 7, Y - 36); ctx.lineTo(X + ex + k * 10, Y - 44); ctx.stroke(); } }
-    ctx.save(); ctx.globalAlpha = 0.4; ell(X - 96, Y + 16, 12, 8, '#ff5a6e', 0); ell(X - 22, Y + 16, 12, 8, '#ff5a6e', 0); ctx.restore();
-    ell(X - 58, Y + 26, 14, 6 + b.sting * 10, '#5a1a2a', 3);
-    for (const ax of [-76, -30]) { ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X + ax, Y - 72); ctx.quadraticCurveTo(X + ax - 10, Y - 110, X + ax - 24, Y - 116); ctx.stroke(); ell(X + ax - 26, Y - 118, 8, 8, '#1b1209', 0); }
-    ctx.save(); ctx.translate(X - 52, Y - 76); rrect(-30, -6, 60, 14, 4, '#f1c94a', 3); for (const sx of [-22, 0, 22]) shape(() => { ctx.moveTo(sx - 8, -4); ctx.lineTo(sx, -24); ctx.lineTo(sx + 8, -4); ctx.closePath(); }, '#f1c94a', 3); ell(0, 0, 5, 5, '#c8323a', 2); ctx.restore();
-    // little legs
-    for (const lxp of [20, 60, 100]) { ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X + lxp, Y + 100); ctx.lineTo(X + lxp - 10, Y + 126 + Math.sin(t * 6 + lxp) * 4); ctx.stroke(); }
-    ctx.restore();
-  };
-  return b;
-}
-
 // ---------- the five backdrops ----------
 function buildBackgrounds5() {
   const mk = (id, top, bot, floorA, floorB, extra) => {
@@ -535,41 +373,24 @@ function buildBackgrounds5() {
     for (let i = 0; i < 12; i++) { const x = i * 120 + 20, h = 80 + (i * 53) % 140; g.fillStyle = ['#7d7f86', '#9aa3ad', '#6b7380'][i % 3]; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 60, FLOOR); g.lineTo(x - 20, FLOOR - h); g.lineTo(x + 50, FLOOR - h + 30); g.lineTo(x + 80, FLOOR); g.closePath(); g.fill(); g.stroke(); }
     g.strokeStyle = 'rgba(255,230,100,.5)'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(i * 220, 60); g.lineTo(i * 220 + 40, 100); g.lineTo(i * 220 + 20, 110); g.lineTo(i * 220 + 60, 150); g.stroke(); }
   });
-  // the breakfast diner
-  mk('toaster', '#fbe3c8', '#f6c890', '#e9dcc0', '#c9b27a', g => {
-    for (let y = 0; y < FLOOR; y += 60) for (let x = (y / 60) % 2 * 30; x < W; x += 60) { g.fillStyle = 'rgba(200,50,58,.18)'; g.fillRect(x, y, 30, 30); }
-    g.fillStyle = '#c8323a'; g.fillRect(0, FLOOR - 130, W, 20); g.fillStyle = '#fbf7ee'; g.fillRect(0, FLOOR - 110, W, 110); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(-5, FLOOR - 130, W + 10, 130);
-    for (const x of [200, 520]) { g.fillStyle = '#7ec8ff'; g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.ellipse(x, 220, 90, 70, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 50, 190, 16, 50); }
-  });
-  // inside the royal hive
-  mk('bee', '#f6c84a', '#d9952a', '#c98a2a', '#8a5a1a', g => {
-    g.strokeStyle = 'rgba(122,74,38,.45)'; g.lineWidth = 6;
-    for (let y = 0; y < FLOOR; y += 52) for (let x = (Math.floor(y / 52) % 2) * 45; x < W; x += 90) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.lineTo(x + Math.cos(a) * 30, y + Math.sin(a) * 30); } g.closePath(); g.stroke(); }
-    g.fillStyle = 'rgba(255,240,180,.35)'; g.beginPath(); g.ellipse(W / 2, 200, 420, 160, 0, 0, TAU); g.fill();
-  });
 }
 buildBackgrounds5();
 const _drawBgLive5 = drawBgLive;
 drawBgLive = function (type, t) {
   _drawBgLive5(type, t);
   if (type === 'scale') { ctx.save(); ctx.fillStyle = 'rgba(230,210,255,.5)'; for (let i = 0; i < 30; i++) { const x = (i * 131 + t * 15) % W, y = 560 + ((i * 47 + t * 20) % 160); ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); } ctx.restore(); }
-  if (type === 'bee') { ctx.save(); for (let i = 0; i < 6; i++) { const x = (i * 230 + t * 60) % (W + 100) - 50, y = 120 + Math.sin(t * 2 + i) * 40 + i * 50; ctx.fillStyle = '#1b1209'; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); } ctx.restore(); }
 };
 Object.assign(DRW, { weight: drawWeightHz, scoin: drawScaleCoinHz, feather: drawFeatherHz, panspike: drawPanSpikeHz, gavel: drawGavelHz, spoon: drawSpoonHz, minidoll: drawMiniDollHz, shell: drawShellHz, petal: drawPetalHz, dwave: drawDollWaveHz,
-  nut: drawNutHz, spark: drawSparkHz, anvil: drawAnvilHz, toast: drawToastHz, knife: drawKnifeHz, jam: drawJamHz, crumb: drawCrumbHz, wbee: drawWorkerBeeHz, honey: drawHoneyHz, sting: drawStingerHz, comb: drawCombHz });
+  nut: drawNutHz, spark: drawSparkHz, anvil: drawAnvilHz });
 
 Object.assign(BOSSES, {
   scale: { make: bossScale, setup: scaleSetup, act: 'Act IX', venue: 'The Courthouse', par: 170, quote: 'Order! Order! Every star gets weighed in my court!', music: 'scale', color: '#7a4a8a' },
   doll: { make: bossDoll, act: 'Act X', venue: 'The Toy Shop', par: 160, quote: 'There is always a little more of me inside, dear!', music: 'doll', color: '#c8323a' },
-  magnet: { make: bossMagnet, act: 'Act XI', venue: 'The Scrapyard', par: 165, quote: 'You will find me simply... irresistible!', music: 'magnet', color: '#6b7390' },
-  toaster: { make: bossToaster, act: 'Act XII', venue: 'The Breakfast Diner', par: 160, quote: 'Rise and shine! You are toast!', music: 'toaster', color: '#e0a050' },
-  bee: { make: bossBee, act: 'Act XIII', venue: 'The Royal Hive', par: 170, quote: 'Bow before the queen, or bee-ware the sting!', music: 'bee', color: '#d99a1a' }
+  magnet: { make: bossMagnet, act: 'Act XI', venue: 'The Scrapyard', par: 165, quote: 'You will find me simply... irresistible!', music: 'magnet', color: '#6b7390' }
 });
-Object.assign(BASE_HP, { scale: 3000, doll: 3100, magnet: 3200, toaster: 3100, bee: 3300 });
+Object.assign(BASE_HP, { scale: 3000, doll: 3100, magnet: 3200 });
 Object.assign(SONGS, {
   scale: { bpm: 140, root: 57, style: 'stride', lead: 'square', seed: 1313, dens: 0.72, drums: true, prog: [[0, 'min7'], [5, 'min7'], [7, 'dom7'], [0, 'min6'], [8, 'maj7'], [5, 'min7'], [2, 'dom7'], [7, 'dom7']] },
   doll: { bpm: 176, root: 60, style: 'march', lead: 'triangle', seed: 1414, dens: 0.78, drums: true, prog: [[0, 'min6'], [5, 'min6'], [7, 'dom7'], [0, 'min6'], [3, 'maj6'], [8, 'maj7'], [7, 'dom7'], [7, 'dom7']] },
-  magnet: { bpm: 186, root: 52, style: 'march', lead: 'sawtooth', seed: 1515, dens: 0.82, drums: true, prog: [[0, 'dom7'], [0, 'dom7'], [5, 'dom7'], [0, 'dom7'], [7, 'dom7'], [5, 'dom7'], [0, 'dom7'], [7, 'dom7']] },
-  toaster: { bpm: 168, root: 62, style: 'stride', lead: 'square', seed: 1616, dens: 0.76, drums: true, prog: [[0, 'maj6'], [9, 'min7'], [2, 'min7'], [7, 'dom7'], [0, 'maj6'], [5, 'maj6'], [2, 'dom7'], [7, 'dom7']] },
-  bee: { bpm: 190, root: 59, style: 'stride', lead: 'triangle', seed: 1717, dens: 0.84, drums: true, prog: [[0, 'maj7'], [2, 'min7'], [4, 'min7'], [5, 'maj7'], [0, 'maj7'], [9, 'min7'], [2, 'min7'], [7, 'dom7']] }
+  magnet: { bpm: 186, root: 52, style: 'march', lead: 'sawtooth', seed: 1515, dens: 0.82, drums: true, prog: [[0, 'dom7'], [0, 'dom7'], [5, 'dom7'], [0, 'dom7'], [7, 'dom7'], [5, 'dom7'], [0, 'dom7'], [7, 'dom7']] }
 });

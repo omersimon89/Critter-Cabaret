@@ -81,7 +81,7 @@ function bossChestRewards(g, gr) {
 function rollChest(tier) {
   const odds = CHESTS[tier].odds; let r = Math.random() * Object.values(odds).reduce((a, b) => a + b, 0), rar = 'common';
   for (const k of RARITY_ORDER) if (odds[k]) { if (r < odds[k]) { rar = k; break; } r -= odds[k]; }
-  const pool = CHAR_ORDER.filter(c => CHAR_RARITY[c] === rar);
+  const pool = CHAR_ORDER.filter(c => CHAR_RARITY[c] === rar && !CHARS[c].special); // special stars are won, never found in chests
   const char = pick(pool);
   const isNew = !owns(char);
   let coins = 0;

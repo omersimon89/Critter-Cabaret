@@ -156,6 +156,7 @@ function drawAnimal(p, t, opts, sp) {
   const lax = ax * f, hx = 10 + lax * 28, hy2 = sh + 4 + ay * 28;
   limb(8, sh, 10 + lax * 14, sh + 8 + ay * 10, hx, hy2, 7, S_.arm);
   glove(hx, hy2, 9, Math.atan2(ay, lax), true);
+  if (typeof drawHeldSword === 'function' && game && game.kitOverride && game.players && game.players.includes(p)) drawHeldSword(hx, hy2, Math.atan2(ay, lax), p.shootT > 0);
   if (sp === 'kangaroo') { ell(hx + lax * 4, hy2 + ay * 4, 12, 11, '#c8323a', 3.5); shine(hx + lax * 4 + 3, hy2 + ay * 4 - 4, 4, 2, 0.5); }
   if (p.shootT > 0) { ctx.save(); ctx.translate(hx + lax * 22, hy2 + ay * 22); ctx.rotate(t * 30); star4(0, 0, 13, CHARS[sp].shot[0]); ctx.restore(); }
   ctx.restore();

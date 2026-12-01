@@ -24,7 +24,9 @@ const ISLAND_ACTS = [
   { name: 'Bloom Isle', acts: ['flower', 'drum'] },
   { name: 'Storm Peak', acts: ['storm'] }
 ];
-const islandOfBoss = type => Math.max(0, ISLAND_ACTS.findIndex(i => i.acts.includes(type)));
+// extra acts live on an island and open with it, but you do not have to beat them to open the next island
+const EXTRA_ACT_ISLAND = {};
+const islandOfBoss = type => EXTRA_ACT_ISLAND[type] !== undefined ? EXTRA_ACT_ISLAND[type] : Math.max(0, ISLAND_ACTS.findIndex(i => i.acts.includes(type)));
 // an island opens once every act on the island before it is cleared ("after" picks a different island to wait for)
 const islandBefore = i => (ISLAND_ACTS[i] && ISLAND_ACTS[i].after !== undefined) ? ISLAND_ACTS[i].after : i - 1;
 function islandOpen(i) { if (i <= 0 || save.allIslands) return true; const b = islandBefore(i); return islandOpen(b) && ISLAND_ACTS[b].acts.every(k => save.cleared[k]); }

@@ -42,6 +42,7 @@ function knockout() {
   Music.stop(); sfx.ko();
 }
 function grade(g) {
+  if (BOSSES[g.type] && BOSSES[g.type].gradeFn) return BOSSES[g.type].gradeFn(g); // the rap battle is graded on accuracy
   const par = BOSSES[g.type].par * (g.diff === 2 ? 1.1 : 1);
   let pts = 0;
   pts += Math.max(...g.players.map(p => p.hp));         // 0..3
@@ -603,7 +604,8 @@ function frameBody(now) {
   // iris / fade-in between scenes
   if (S.fade > 0) { S.fade = Math.max(0, S.fade - dt * 2.5); drawIris(1 - S.fade); }
   drawToast(dt);
-  FX.draw(dt);
+  // the old-film look everywhere, except the fight in the future (it looks like a game of today)
+  if (!(game && BOSSES[game.type] && BOSSES[game.type].modern && ['fight', 'pause', 'deathcard', 'netguest'].includes(S.mode))) FX.draw(dt);
   updateTouchUI();
   if (typeof netTick === 'function') netTick();
 }
