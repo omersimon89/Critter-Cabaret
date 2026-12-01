@@ -332,8 +332,19 @@ function followUpdate(dt) {
 function placeAtNode(id) {
   const n = NODES.find(n => n.id === id) || NODES[0];
   W_ST.x = n.x; W_ST.y = n.y + n.r + 30; W_ST.dialog = null;
+  unstick();
   W_ST.followers = null; followUpdate(0);
   W_ST.cam.x = clamp(W_ST.x - W / 2, 0, WW - W); W_ST.cam.y = clamp(W_ST.y - H / 2, 0, WH - H);
+}
+// moves the walker to the closest spot where it can move freely (used after leaving a fight)
+function unstick() {
+  const w = W_ST;
+  if (!blocked(w.x, w.y)) return;
+  for (let r = 20; r <= 600; r += 20) for (let k = 0; k < 24; k++) {
+    const a = k / 24 * TAU + (k % 2) * 0.13, x = w.x + Math.cos(a) * r, y = w.y + Math.sin(a) * r;
+    if (!blocked(x, y) && !blocked(x + 12, y) && !blocked(x - 12, y) && !blocked(x, y + 12) && !blocked(x, y - 12)) { w.x = x; w.y = y; return; }
+  }
+  const h = ISLANDS[Math.max(0, islandAt(w.x, w.y))].hub; w.x = h.x; w.y = h.y + 40;
 }
 function blocked(x, y) {
   if (!onLand(x, y)) return true;
@@ -342,6 +353,7 @@ function blocked(x, y) {
 }
 function updateWorld(dt) {
   if (S.picker) { updateStarPicker(); return; }
+  if (S.menu === 'mapmenu') { updateMapMenu(); return; }
   if (S.menu === 'shop') { updateShop(); return; }
   if (S.menu === 'prize') { updatePrize(dt); return; }
   if (S.menu === 'challenge') { updateChallengeMenu(); return; }
@@ -353,8 +365,9 @@ function updateWorld(dt) {
     if (I.p.jump || I.p.ok) { w.dialog.i++; sfx.sel(); if (w.dialog.i >= w.dialog.lines.length) w.dialog = null; }
     return;
   }
-  if (I.p.pause) { goMenu(); return; }
+  if (I.p.pause) { S.menu = 'mapmenu'; S.mapSel = 0; sfx.sel(); return; }
   if (I.p.swap) { openStarPicker('map'); return; }
+  if (blocked(w.x, w.y)) unstick();
   let ax = (I.h.right ? 1 : 0) - (I.h.left ? 1 : 0), ay = (I.h.down ? 1 : 0) - (I.h.up ? 1 : 0);
   const L = Math.hypot(ax, ay) || 1; ax /= L; ay /= L;
   const sp = 270;
@@ -416,6 +429,7 @@ function drawWorld(t) {
     const locked = n.boss && !isUnlocked(n.boss);
     if (locked) { ctx.save(); ctx.filter = 'grayscale(1) brightness(0.75)'; n.draw(n, t); ctx.restore(); drawPadlock(n.x, n.y - n.r * 0.7, t); }
     else n.draw(n, t);
+    if (n.boss && bestGrade(n.boss)) drawGradeStamp(n.x - n.r * 0.85, n.y - n.r * 0.2, bestGrade(n.boss));
     if (n.boss && save.cleared[n.boss]) drawKOFlag(n.x + n.r * 0.8, n.y - n.r * 0.3, t);
     else if (n.boss && n.boss === nextAct()) { const by = n.y - n.r - 40 + Math.sin(t * 4) * 8; shape(() => { ctx.moveTo(n.x - 16, by - 20); ctx.lineTo(n.x + 16, by - 20); ctx.lineTo(n.x, by); ctx.closePath(); }, '#ffe066', 4); }
   } });
@@ -475,7 +489,7 @@ function drawWorld(t) {
     const d = w.dialog;
     rrect(140, H - 200, W - 280, 150, 14, PAPER, 5);
     outlinedText(d.name, 180, H - 172, 26, '#c8323a', 'left', FONT_D, 0.01);
-    ctx.font = `24px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.fillText(d.lines[d.i], 180, H - 122, W - 360);
+    ctx.font = `24px ${FONT_B}`; ctx.fillStyle = INK; const rtl = SET.lang === 'he'; ctx.textAlign = rtl ? 'right' : 'left'; ctx.fillText(d.lines[d.i], rtl ? W - 180 : 180, H - 122, W - 360);
     if (Math.floor(t * 2) % 2) { ctx.font = `16px ${FONT_B}`; ctx.textAlign = 'right'; ctx.fillText(btn('jump') + ' ▶', W - 170, H - 72); }
     hit(0, 0, W, H, () => { d.i++; if (d.i >= d.lines.length) w.dialog = null; });
   } else if (!S.menu) {
@@ -493,6 +507,7 @@ function drawWorld(t) {
   if (S.menu === 'prize') drawPrize(t);
   if (S.menu === 'challenge') drawChallengeMenu(t);
   if (S.menu === 'adventure') drawAdventureMenu(t);
+  if (S.menu === 'mapmenu') drawMapMenu(t);
   if (S.picker) drawStarPicker(t);
 }
 function drawPadlock(x, y, t) {
@@ -749,4 +764,32 @@ function drawIslandFog(t) {
     ctx.fillText('Clear every act on ' + prev.name + ' to open the bridge (' + left + ' left)', h.x, h.y - 108, 440);
     drawPadlock(h.x, h.y - 30, t);
   });
+}
+// ---- the pause menu on the island (Esc / Options / II) ----
+const MAP_MENU = ['RESUME', 'CHANGE STAR', 'LEADERBOARD', 'SETTINGS', 'SAVE SLOTS', 'CREDITS', 'MAIN MENU'];
+function mapMenuAct(i) {
+  sfx.ok();
+  if (i === 0) S.menu = null;
+  else if (i === 1) { S.menu = null; openStarPicker('map'); }
+  else if (i === 2) goBoard('world');
+  else if (i === 3) goSettings('world');
+  else if (i === 4) { S.menu = null; goSlots(); }
+  else if (i === 5) startEnding(!!(save.cleared.storm || save.allIslands)); // the film only once the finale is won (no spoilers)
+  else { S.menu = null; goMenu(); }
+}
+function updateMapMenu() {
+  const n = MAP_MENU.length;
+  if (I.p.up) { S.mapSel = (S.mapSel + n - 1) % n; sfx.sel(); }
+  if (I.p.down) { S.mapSel = (S.mapSel + 1) % n; sfx.sel(); }
+  if (I.p.ok || I.p.jump) mapMenuAct(S.mapSel);
+  else if (I.p.pause || I.p.dash) { S.menu = null; sfx.sel(); }
+}
+function drawMapMenu(t) {
+  ctx.fillStyle = 'rgba(10,5,0,.6)'; ctx.fillRect(0, 0, W, H);
+  hit(0, 0, W, H, () => { S.menu = null; });
+  rrect(W / 2 - 210, 60, 420, 600, 14, PAPER, 6);
+  hit(W / 2 - 210, 60, 420, 600, () => {});
+  outlinedText('PAUSED', W / 2, 106, 44, '#c8323a', 'center', FONT_D, 0.01);
+  MAP_MENU.forEach((l, i) => button(l, W / 2 - 170, 146 + i * 66, 340, 54, S.mapSel === i, () => { S.mapSel = i; mapMenuAct(i); }, 25));
+  ctx.font = `14px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'center'; ctx.fillText(btn('pause') + ' to close', W / 2, 636);
 }

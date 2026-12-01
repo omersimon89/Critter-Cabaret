@@ -104,8 +104,9 @@ function finishChallenge() {
   save.chDone[g.type] = true;
   giveChest(first ? 'silver' : 'wood', first ? 'First clear' : 'Cleared');
   if (CHALLENGES.every(c => save.chDone[c.id])) unlockAch('challenges');
+  const sg = stageGrade(g);
   persist();
-  S.results = { g, gr: '★', pts: 0, isNew: false, t: 0, coins: 0, chests: pendingRewards.slice(), xp: giveXp(g.players[0].char, fightXp(g, true)), fid: Date.now() };
+  S.results = { g, gr: sg.gr, pts: 0, isNew: sg.isNew, t: 0, coins: 0, chests: pendingRewards.slice(), xp: giveXp(g.players[0].char, fightXp(g, true)), fid: Date.now() };
   S.mode = 'results'; Music.play('results');
 }
 // the tent's menu on the island
@@ -144,7 +145,7 @@ function drawChallengeMenu(t) {
     const y = 148 + i * 96, sel = S.chSel === i, daily = r.kind === 'daily';
     const hov = hit(W / 2 - 360, y, 720, 86, () => { S.chSel = i; startTentRow(i); }, true);
     rrect(W / 2 - 360, y, 720, 86, 10, sel || hov ? '#ffe066' : daily ? '#f6d9a0' : '#efdcb4', daily ? 5 : 4);
-    outlinedText((r.done ? '✔ ' : '') + r.name, W / 2 - 330, y + 28, daily ? 26 : 28, daily ? '#c8323a' : INK, 'left', FONT_D, 0.01, 520);
+    outlinedText((r.done ? '✔ ' : '') + r.name + (r.id ? gradeTag(r.id) : ''), W / 2 - 330, y + 28, daily ? 26 : 28, daily ? '#c8323a' : INK, 'left', FONT_D, 0.01, 520);
     ctx.font = `15px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'left'; ctx.fillText(r.desc, W / 2 - 330, y + 62, 540);
     if (daily) { ctx.font = `13px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'right'; ctx.fillText(r.done ? 'Done today! New show in ' + timeToMidnight() : 'Reward: Golden Chest', W / 2 + 250, y + 28); }
     drawChest(W / 2 + 300, y + 48, 0.34, r.done && daily ? 'wood' : r.chest, t, sel ? 1 : 0, r.done && daily);

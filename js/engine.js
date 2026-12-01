@@ -5,8 +5,9 @@ const ctx = cv.getContext('2d');
 const W = 1280, H = 720, FLOOR = 610;
 const INK = '#1b1209', PINK = '#ff5fa8', PAPER = '#f3e3c3';
 const TAU = Math.PI * 2;
-const FONT_D = '"Limelight", Georgia, serif';
-const FONT_B = '"Special Elite", "Courier New", monospace';
+// the second font in each list draws the Hebrew letters
+const FONT_D = '"Limelight", "Secular One", Georgia, serif';
+const FONT_B = '"Special Elite", "Rubik", "Courier New", monospace';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const rint = (a, b) => Math.floor(rnd(a, b + 1));
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

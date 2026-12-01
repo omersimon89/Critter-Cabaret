@@ -115,8 +115,9 @@ function finishFight() {
   bossChestRewards(g, gr);
   if (g.daily && save.dailyDone !== g.daily.key) { save.dailyDone = g.daily.key; giveChest('gold', 'Daily Show'); }
   const xp = giveXp(g.players[0].char, fightXp(g, true));
+  recordFight(g, gr);
   persist();
-  S.results = { g, gr, pts, isNew, t: 0, coins, ending: firstFinale, chests: pendingRewards.slice(), xp, fid: Date.now(), post: 'post_' + g.type };
+  S.results = { g, gr, pts, isNew, newTime: S.newTime, t: 0, coins, ending: firstFinale, chests: pendingRewards.slice(), xp, fid: Date.now(), post: 'post_' + g.type };
   S.mode = 'results';
   Music.play('results');
 }
@@ -224,7 +225,7 @@ function drawDancer(char, x, y, s, t, face) {
 }
 
 // ---------- main menu ----------
-const MENU_ITEMS = ['PLAY', 'ONLINE CO-OP', 'SAVE SLOTS', 'SETTINGS', 'CONTROLS', 'FULL SCREEN'];
+const MENU_ITEMS = ['PLAY', 'ONLINE CO-OP', 'LEADERBOARD', 'SAVE SLOTS', 'SETTINGS', 'CONTROLS', 'FULL SCREEN'];
 function goMenu() { S.mode = 'menu'; S.menuSel = S.menuSel || 0; S.fade = 1; sfx.ok(); if (Music.curName !== 'title') Music.play('title'); }
 function menuAct(i) {
   sfx.ok();
@@ -234,9 +235,10 @@ function menuAct(i) {
     if (!S.chars || !CHARS[S.chars[0]] || !owns(S.chars[0])) S.chars = ['panda'];
   }
   else if (i === 1) { S.mode = 'online'; S.fade = 1; S.onlineSel = 0; S.joinCode = ''; if (!CHARS[S.onlineChar]) S.onlineChar = 'panda'; }
-  else if (i === 2) goSlots();
-  else if (i === 3) goSettings('menu');
-  else if (i === 4) { S.mode = 'controls'; S.fade = 1; }
+  else if (i === 2) goBoard('menu');
+  else if (i === 3) goSlots();
+  else if (i === 4) goSettings('menu');
+  else if (i === 5) { S.mode = 'controls'; S.fade = 1; }
   else toggleFullscreen();
 }
 function updateMenu() {
@@ -256,8 +258,8 @@ function drawMenu(t) {
   drawDancer('fox', W - 190, 560, 1.8, t + 0.4, -1);
   drawDancer('owl', W - 330, 640, 1.5, t + 1.1, -1);
   MENU_ITEMS.forEach((l, i) => {
-    const label = i === 2 ? 'SAVE SLOTS (' + activeSlot + ')' : l;
-    button(label, W / 2 - 200, 156 + i * 76, 400, 62, S.menuSel === i, () => { S.menuSel = i; menuAct(i); }, 30);
+    const label = i === 3 ? 'SAVE SLOTS (' + activeSlot + ')' : l;
+    button(label, W / 2 - 200, 150 + i * 68, 400, 56, S.menuSel === i, () => { S.menuSel = i; menuAct(i); }, 28);
   });
   ctx.font = `17px ${FONT_B}`; ctx.fillStyle = PAPER; ctx.textAlign = 'center';
   ctx.fillText(`Up/Down to choose  ·  ${btn('ok')} to confirm  ·  ${btn('back')} to go back`, W / 2, 660);
@@ -277,7 +279,7 @@ function updateSelect() {
     if (inp.p.jump || inp.p.ok || (i === 0 && I.p.ok)) { if (!S.selReady[i]) { S.selReady[i] = true; sfx.ok(); } }
     if (inp.p.dash || inp.p.pause) { if (S.selReady[i]) { S.selReady[i] = false; sfx.sel(); } else if (i === 0) { S.mode = 'menu'; S.fade = 1; sfx.sel(); return; } }
   }
-  if (S.selReady.every(Boolean)) { S.lastNode = 'workshop'; if (!save.tutDone && NP === 1) startFight('tut', 1); else goMap(); }
+  if (S.selReady.every(Boolean)) { S.lastNode = 'workshop'; if (!save.tutDone && !save.tutOffered && NP === 1) { save.tutOffered = true; persist(); startFight('tut', 1); } else goMap(); }
 }
 function statRow(label, dots, x, y, w, col) {
   ctx.font = `14px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y);
@@ -435,8 +437,10 @@ function drawDiffMenu(t) {
   ctx.font = `18px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText('Choose your billing', W / 2, 290);
   DIFFS.forEach((d, i) => button(d.name.toUpperCase(), W / 2 - 300 + i * 205, 320, 190, 64, S.diffSel === i, () => { S.diffSel = i; startFight(type, i); }, 28));
   const notes = ['Fewer hits to win. Ends before the final phase. Grade capped at B+.', 'The full show, all three phases.', 'Tougher and faster. The only way to earn an S.'];
-  ctx.font = `17px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.fillText(notes[S.diffSel], W / 2, 420);
-  ctx.fillText('Enter / Z to start  ·  Esc to go back', W / 2, 462);
+  // the best grade and time on each billing
+  DIFFS.forEach((d, i) => { const b = save.best[type + ':' + i], bt = save.bestTime[type + ':' + i]; ctx.font = `15px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText(b ? 'best: ' + b + (bt ? '  ·  ' + fmtTime(bt.t) : '') : 'not yet beaten', W / 2 - 205 + i * 205, 402, 186); });
+  ctx.font = `17px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.fillText(notes[S.diffSel], W / 2, 434);
+  ctx.fillText('Enter / Z to start  ·  Esc to go back', W / 2, 470);
 }
 // pause
 function updatePause() {
@@ -500,11 +504,10 @@ function updateResults(dt) {
 }
 function leaveResults() {
   if (S.results && S.results.pvp) { S.mode = 'online'; S.fade = 1; Music.play('title'); return; }
-  const toEnding = () => { S.mode = 'ending'; S.fade = 1; Music.play('ending'); };
+  const toEnding = () => startEnding(true);
   if (S.results && S.results.ending) { if (!maybeStory('post_storm', toEnding)) toEnding(); }
   else if (!(S.results && S.results.post && maybeStory(S.results.post, goMap))) goMap();
 }
-function updateEnding() { if (I.p.ok || I.p.jump) goMap(); }
 function drawResults(t) {
   if (S.results.pvp) { drawPvpResults(t); return; }
   const R = S.results, g = R.g, k = R.t;
@@ -516,7 +519,7 @@ function drawResults(t) {
   ctx.fillText(g.boss.name + '  ·  ' + DIFFS[g.diff].name, 0, -205);
   const mm = Math.floor(g.time / 60), ss = Math.floor(g.time % 60).toString().padStart(2, '0');
   const rows = [
-    ['Time', `${mm}:${ss}`, `par ${Math.floor(BOSSES[g.type].par / 60)}:${(BOSSES[g.type].par % 60).toString().padStart(2, '0')}`],
+    ['Time', `${mm}:${ss}`, `par ${Math.floor(BOSSES[g.type].par / 60)}:${(BOSSES[g.type].par % 60).toString().padStart(2, '0')}` + (R.newTime ? '   ★ NEW BEST TIME' : '')],
     ['HP bonus', `${Math.max(...g.players.map(p => p.hp))}`, '/ 3'],
     ['Parries', `${Math.min(g.parries, 3)}`, '/ 3'],
     ['Super meter', `${Math.min(g.cardsUsed, 6)}`, '/ 6'],
@@ -561,7 +564,7 @@ function frameBody(now) {
     case 'title': updateTitle(); updParts(dt); if (S.mode === 'title') drawTitle(T); else drawMenu(T); break;
     case 'menu': updateMenu(); if (S.mode === 'menu') drawMenu(T); else if (S.mode === 'select') drawSelect(T); else if (S.mode === 'controls') drawControls(T); else drawTitle(T); break;
     case 'select': updateSelect(); if (S.mode === 'select') drawSelect(T); else if (S.mode === 'world') drawWorld(T); else drawMenu(T); break;
-    case 'settings': updateSettings(dt); if (S.mode === 'settings') drawSettings(T); else if (S.mode === 'pause') drawPause(T); else drawMenu(T); break;
+    case 'settings': updateSettings(dt); if (S.mode === 'settings') drawSettings(T); else if (S.mode === 'pause') drawPause(T); else if (S.mode === 'world') drawWorld(T); else drawMenu(T); break;
     case 'story': updateStory(dt); if (S.mode === 'story') drawScene(T); else if (S.mode === 'fight') drawFight(T); else if (S.mode === 'world') drawWorld(T); else if (S.mode === 'ending') drawEnding(T); else drawMenu(T); break;
     case 'slots': updateSlots(); if (S.mode === 'slots') drawSlots(T); else if (S.mode === 'menu') drawMenu(T); else drawTitle(T); break;
     case 'controls': updateControls(); if (S.mode === 'controls') drawControls(T); else drawMenu(T); break;
@@ -570,7 +573,8 @@ function frameBody(now) {
     case 'pause': updatePause(); if (S.mode === 'pause') drawPause(T); else if (S.mode === 'fight') drawFight(T); else if (S.mode === 'world') drawWorld(T); break;
     case 'deathcard': updParts(dt); updateDeath(); if (S.mode === 'deathcard') drawDeath(T); break;
     case 'results': updateResults(dt); if (S.mode === 'results') drawResults(T); else if (S.mode === 'ending') drawEnding(T); else drawWorld(T); break;
-    case 'ending': updateEnding(); if (S.mode === 'ending') drawEnding(T); else drawWorld(T); break;
+    case 'ending': updateEnding(dt); if (S.mode === 'ending') drawEnding(T); else drawWorld(T); break;
+    case 'board': updateBoard(); if (S.mode === 'board') drawBoard(T); else if (S.mode === 'world') drawWorld(T); else drawMenu(T); break;
     case 'online': updateOnline(); if (S.mode === 'online') drawOnline(T); else if (S.mode === 'netguest') drawGuest(T); else if (S.mode === 'world') drawWorld(T); else drawMenu(T); break;
     case 'netguest': updateGuest(dt); if (S.mode === 'netguest') drawGuest(T); else drawMenu(T); break;
   }

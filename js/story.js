@@ -84,11 +84,11 @@ function drawScene(t, sc) {
   ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); { const tx = heroSide ? bx + bw - 40 : bx + 40; ctx.moveTo(tx - 20, by + bh); ctx.lineTo(heroSide ? tx + 40 : tx - 40, by + bh + 50); ctx.lineTo(tx + 20, by + bh); } ctx.stroke();
   rrect(bx + 24, by - 22, 260, 44, 10, '#c8323a', 4);
   outlinedText(speakerName(who), bx + 154, by + 1, 24, '#ffe066', 'center', FONT_D, 4, 240);
-  const shown = text.slice(0, Math.floor(sc.t * 55));
+  const full = tr(text), shown = full.slice(0, Math.floor(sc.t * 55)); // translated first, then typed out
   ctx.font = `26px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   wrapText(shown, bx + 30, by + 44, bw - 60, 34);
   ctx.textBaseline = 'middle';
-  if (shown.length >= text.length && Math.floor(t * 2) % 2) outlinedText('▶', bx + bw - 34, by + bh - 28, 26, '#c8323a', 'center', FONT_D, 0.01);
+  if (shown.length >= full.length &&Math.floor(t * 2) % 2) outlinedText('▶', bx + bw - 34, by + bh - 28, 26, '#c8323a', 'center', FONT_D, 0.01);
   ctx.font = `15px ${FONT_B}`; ctx.fillStyle = PAPER; ctx.textAlign = 'center';
   ctx.fillText(`${btn('ok')} next  ·  ${btn('pause')} skip  ·  ${sc.i + 1} / ${lines.length}`, W / 2, 690);
   hit(0, 0, W, H, () => { I.p.ok = true; updateStory(0); });

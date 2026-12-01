@@ -397,8 +397,9 @@ function finishStage() {
   save.chDone[g.type] = true;
   giveChest(first ? 'silver' : 'wood', first ? 'First clear' : 'Cleared');
   const xp = giveXp(g.players[0].char, fightXp(g, true));
+  const sg = stageGrade(g);
   persist();
-  S.results = { g, gr: '★', pts: 0, isNew: false, t: 0, coins: g.coinsGot || 0, chests: pendingRewards.slice(), xp, fid: Date.now() };
+  S.results = { g, gr: sg.gr, pts: 0, isNew: sg.isNew, t: 0, coins: g.coinsGot || 0, chests: pendingRewards.slice(), xp, fid: Date.now() };
   S.mode = 'results'; Music.play('results');
 }
 
@@ -424,7 +425,7 @@ function drawAdventureMenu(t) {
     const y = 196 + i * 102, sel = S.advSel === i, done = save.chDone[a.id];
     const hov = hit(W / 2 - 360, y, 720, 90, () => { S.advSel = i; S.lastNode = 'gate'; startFight(a.id, 1); }, true);
     rrect(W / 2 - 360, y, 720, 90, 10, sel || hov ? '#ffe066' : '#efdcb4', 4);
-    outlinedText((a.icon === 'fly' ? '✈ ' : '» ') + (done ? '✔ ' : '') + a.name, W / 2 - 330, y + 30, 28, INK, 'left', FONT_D, 0.01);
+    outlinedText((a.icon === 'fly' ? '✈ ' : '» ') + (done ? '✔ ' : '') + a.name + gradeTag(a.id), W / 2 - 330, y + 30, 28, INK, 'left', FONT_D, 0.01);
     ctx.font = `15px ${FONT_B}`; ctx.fillStyle = '#5a3a1a'; ctx.textAlign = 'left'; ctx.fillText(a.desc, W / 2 - 330, y + 64, 560);
     drawChest(W / 2 + 300, y + 50, 0.36, done ? 'wood' : 'silver', t, sel ? 1 : 0, false);
   });

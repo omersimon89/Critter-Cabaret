@@ -43,18 +43,22 @@ function settingRows() {
     { id: 'shake', label: 'Screen shake', value: SHAKE_NAMES[SET.shake] },
     { id: 'story', label: 'Story scenes', value: SET.story ? 'ON' : 'OFF' },
     { id: 'mute', label: 'All sound', value: save.muted ? 'MUTED' : 'ON' },
+    { id: 'lang', label: '⁣Language / שפה', value: SET.lang === 'he' ? 'עברית' : '⁣English' },
+    { id: 'code', label: 'Secret code', value: save.allIslands ? 'ALL ISLANDS' : '' },
     ...REMAP.map(a => ({ id: 'key:' + a, label: REMAP_NAMES[a], value: S.waitKey === a ? 'press a key...' : keyName(ACT[a][0]) })),
     { id: 'reset', label: 'Reset all keys', value: '' },
     { id: 'back', label: 'Back', value: '' }
   ];
 }
 function goSettings(from) { S.settingsFrom = from || S.mode; S.mode = 'settings'; S.fade = 1; S.setSel = 0; S.waitKey = null; sfx.ok(); }
-function leaveSettings() { S.mode = S.settingsFrom === 'pause' ? 'pause' : 'menu'; S.fade = 1; sfx.sel(); }
+function leaveSettings() { S.mode = S.settingsFrom === 'pause' ? 'pause' : S.settingsFrom === 'world' ? 'world' : 'menu'; S.fade = 1; sfx.sel(); }
 function changeSetting(id, dir) {
   if (id === 'music') SET.music = clamp(SET.music + dir, 0, 10);
   else if (id === 'sfx') { SET.sfx = clamp(SET.sfx + dir, 0, 10); saveSettings(); sfx.card(); return; }
   else if (id === 'shake') SET.shake = (SET.shake + (dir || 1) + 3) % 3;
   else if (id === 'story') SET.story = !SET.story;
+  else if (id === 'lang') { setLang(SET.lang === 'he' ? 'en' : 'he'); sfx.ok(); return; }
+  else if (id === 'code') { setTimeout(askSecretCode, 60); return; }
   else if (id === 'mute') { save.muted = !save.muted; persist(); Snd.applyMute(); }
   saveSettings(); sfx.sel();
 }
@@ -71,7 +75,7 @@ function updateSettings(dt) {
   if (I.p.up) { S.setSel = (S.setSel + n - 1) % n; sfx.sel(); }
   if (I.p.down) { S.setSel = (S.setSel + 1) % n; sfx.sel(); }
   const r = rows[S.setSel];
-  if ((I.p.left || I.p.right) && !r.id.startsWith('key:')) changeSetting(r.id, I.p.right ? 1 : -1);
+  if ((I.p.left || I.p.right) && !r.id.startsWith('key:') && r.id !== 'code') changeSetting(r.id, I.p.right ? 1 : -1);
   if (I.p.ok || I.p.jump) activateSetting(r);
   if (I.p.pause) leaveSettings();
 }
@@ -91,7 +95,7 @@ function drawSettings(t) {
   outlinedText('SETTINGS', W / 2, 60, 44, '#c8323a', 'center', FONT_D, 0.01);
   const rows = settingRows();
   rows.forEach((r, i) => {
-    const col = i < 5 ? 0 : 1, row = i < 5 ? i : i - 5;
+    const col = i < 7 ? 0 : 1, row = i < 7 ? i : i - 7;
     const x = col === 0 ? W / 2 - 400 : W / 2 + 10, y = (col === 0 ? 100 : 100) + row * (col === 0 ? 62 : 40), w = 390, h = col === 0 ? 52 : 34;
     const yy = col === 0 ? y : 100 + row * 40;
     const sel = S.setSel === i, hov = hit(x, yy, w, h, () => { S.setSel = i; activateSetting(r); }, true);

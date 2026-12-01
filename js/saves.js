@@ -12,7 +12,7 @@ function migrateSave() {
   if (!s.roster) { s.roster = ['panda']; s.chests = { wood: 0, silver: 0, gold: 0 }; for (const k of Object.keys(s.cleared)) if (s.cleared[k]) s.chests[k === 'storm' ? 'gold' : 'silver']++; }
   s.chests = s.chests || { wood: 0, silver: 0, gold: 0 };
   s.ach = s.ach || {}; s.stat = s.stat || { parries: 0, supers: 0 }; s.chDone = s.chDone || {}; s.xp = s.xp || {};
-  s.wanderDefeat = s.wanderDefeat || {}; s.story = s.story || {};
+  s.wanderDefeat = s.wanderDefeat || {}; s.story = s.story || {}; s.bestTime = s.bestTime || {};
 }
 migrateSave();
 const STAGE_IDS = ['tut', 'ch_target', 'ch_dodge', 'ch_parry', 'run1', 'run2', 'fly1', 'fly2'];
@@ -71,7 +71,7 @@ function drawSlots(t) {
   const signed = cloud.user, aHov = hit(W / 2 - 330, 104, 660, 52, () => openAuth(), true);
   rrect(W / 2 - 330, 104, 660, 52, 12, aHov ? '#ffe066' : PAPER, 4);
   ctx.font = `17px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(signed ? `Signed in as ${signed.email} · saves sync to the cloud ✓  (Up: account)` : 'Playing on this device only · press Up or click here to sign in with email', W / 2, 130, 640);
+  ctx.fillText(signed ? `Signed in as ${cloudName()} · saves sync to the cloud ✓  (Up: account)` : 'Playing on this device only · press Up or click here to sign in', W / 2, 130, 640);
   for (let i = 0; i < SLOT_COUNT; i++) {
     const n = i + 1, s = slotSummary(n), x = 52 + i * 240, y = 186, w = 216, h = 400, sel = S.slotSel === i;
     const hov = hit(x, y, w, h, () => { if (S.slotSel === i) useSlot(n); else { S.slotSel = i; S.eraseAsk = -1; sfx.sel(); } }, true);
@@ -122,7 +122,7 @@ function initCloud() {
     if (!ok || !window.firebase) { authStatus('Could not reach the sign-in service. Check the internet connection.'); return; }
     try { firebase.initializeApp(window.CLOUD_CONFIG); } catch (e) {}
     cloud.db = firebase.firestore(); cloud.ready = true;
-    firebase.auth().onAuthStateChanged(u => { cloud.user = u; refreshAuthUI(); if (u) cloudPull(); });
+    firebase.auth().onAuthStateChanged(u => { cloud.user = u; refreshAuthUI(); if (u) { cloudPull(); setTimeout(pushBestTimes, 2500); } });
   });
 }
 function cloudDoc() { return cloud.db.collection('saves').doc(cloud.user.uid); }
@@ -148,7 +148,7 @@ function cloudPushAll() {
   if (!cloud.user) return;
   const slots = {};
   for (let n = 1; n <= SLOT_COUNT; n++) { const raw = n === activeSlot ? JSON.stringify(save) : (() => { try { return localStorage.getItem(slotKey(n)); } catch (e) { return null; } })(); if (raw) slots[n] = raw; }
-  cloudDoc().set({ slots, email: cloud.user.email, updated: Date.now() }, { merge: true }).catch(() => {});
+  cloudDoc().set({ slots, name: cloudName(), updated: Date.now() }, { merge: true }).catch(() => {});
 }
 function cloudPushSlot(n, erased) {
   if (!cloud.user) return;
@@ -163,38 +163,50 @@ addEventListener('beforeunload', () => { if (cloud.user && cloud.pushT) { clearT
 // ---------- the sign-in window (real HTML inputs so the keyboard and password managers work) ----------
 const authEl = document.getElementById('auth');
 const authOpen = () => authEl && !authEl.hidden;
-function authStatus(t) { const el = document.getElementById('authmsg'); if (el) el.textContent = t; }
+function authStatus(t) { const el = document.getElementById('authmsg'); if (el) el.textContent = tr(t); }
 function openAuth() {
   sfx.ok(); authEl.hidden = false; refreshAuthUI();
   if (!cloudConfigured()) authStatus('Cloud saves are not switched on for this copy of the game yet. Your 5 save slots still work on this device.');
-  else { initCloud(); setTimeout(() => { const e = document.getElementById('authemail'); if (e && !cloud.user) e.focus(); }, 50); }
+  else { initCloud(); setTimeout(() => { const e = document.getElementById('authname'); if (e && !cloud.user) e.focus(); }, 50); }
 }
 function closeAuth() { authEl.hidden = true; cv.focus(); }
 function refreshAuthUI() {
   const signed = !!cloud.user;
   document.getElementById('authform').hidden = signed || !cloudConfigured();
   document.getElementById('authsigned').hidden = !signed;
-  if (signed) document.getElementById('authwho').textContent = cloud.user.email;
+  if (signed) document.getElementById('authwho').textContent = cloudName();
 }
 const AUTH_ERRORS = {
-  'auth/invalid-email': 'That email address does not look right.', 'auth/missing-password': 'Please type a password.',
-  'auth/weak-password': 'Pick a password with at least 6 characters.', 'auth/email-already-in-use': 'There is already an account with this email. Try Sign in.',
-  'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with this email yet. Try Create account.',
+  'auth/invalid-email': 'Pick a username: 3 to 14 letters or numbers.', 'auth/missing-password': 'Please type a password.',
+  'auth/weak-password': 'Pick a password with at least 6 characters.', 'auth/email-already-in-use': 'That username is taken. Pick another one, or Sign in if it is yours.',
+  'auth/invalid-credential': 'Wrong username or password.', 'auth/invalid-login-credentials': 'Wrong username or password.', 'auth/wrong-password': 'Wrong username or password.',
+  'auth/user-not-found': 'No account with this username yet. Try Create account.', 'auth/operation-not-allowed': 'Username sign-in is not switched on in the Firebase settings yet.',
   'auth/too-many-requests': 'Too many tries. Wait a minute and try again.', 'auth/network-request-failed': 'No internet connection.', 'auth/unauthorized-domain': 'This website address is not allowed in the Firebase settings yet.'
 };
 function authErr(e) { authStatus(AUTH_ERRORS[e.code] || ('Something went wrong: ' + (e.code || e.message))); }
+// a username becomes a hidden address inside Firebase (no email is ever sent), so any letters work, Hebrew too
+function nameToEmail(name) {
+  const bytes = new TextEncoder().encode(name.toLowerCase());
+  return 'u' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('') + '@players.critter-cabaret.com';
+}
+const validName = n => /^[\p{L}\p{N}_]{3,14}$/u.test(n);
 function authDo(kind) {
+  if (kind === 'out') { if (cloud.ready) firebase.auth().signOut().then(() => { authStatus('Signed out. Saves stay on this device.'); refreshAuthUI(); }); return; }
   if (!cloud.ready) { authStatus('Connecting... try again in a second.'); initCloud(); return; }
-  const email = document.getElementById('authemail').value.trim(), pass = document.getElementById('authpass').value;
-  const a = firebase.auth();
-  if (kind === 'in') { authStatus('Signing in...'); a.signInWithEmailAndPassword(email, pass).then(() => { authStatus('Signed in!'); setTimeout(closeAuth, 700); }).catch(authErr); }
-  else if (kind === 'up') { authStatus('Creating your account...'); a.createUserWithEmailAndPassword(email, pass).then(() => { authStatus('Account created! Your saves now sync to the cloud.'); setTimeout(closeAuth, 900); }).catch(authErr); }
-  else if (kind === 'reset') { if (!email) { authStatus('Type your email first, then press Forgot password.'); return; } a.sendPasswordResetEmail(email).then(() => authStatus('We sent a password reset email to ' + email + '.')).catch(authErr); }
-  else if (kind === 'out') { a.signOut().then(() => { authStatus('Signed out. Saves stay on this device.'); refreshAuthUI(); }); }
+  const name = document.getElementById('authname').value.trim(), pass = document.getElementById('authpass').value;
+  if (!validName(name)) { authStatus('Pick a username: 3 to 14 letters or numbers.'); return; }
+  if (!pass) { authStatus('Please type a password.'); return; }
+  const a = firebase.auth(), email = nameToEmail(name);
+  cloud.pendingName = name;
+  if (kind === 'in') { authStatus('Signing in...'); a.signInWithEmailAndPassword(email, pass).then(() => { authStatus('Signed in!'); refreshAuthUI(); setTimeout(closeAuth, 700); }).catch(authErr); }
+  else {
+    authStatus('Creating your account...');
+    a.createUserWithEmailAndPassword(email, pass).then(c => c.user.updateProfile({ displayName: name }))
+      .then(() => { authStatus('Account created! Your saves now sync to the cloud.'); refreshAuthUI(); cloudPushAll(); setTimeout(closeAuth, 900); }).catch(authErr);
+  }
 }
 document.getElementById('authin').onclick = () => authDo('in');
 document.getElementById('authup').onclick = () => authDo('up');
-document.getElementById('authreset').onclick = () => authDo('reset');
 document.getElementById('authout').onclick = () => authDo('out');
 document.getElementById('authclose').onclick = closeAuth;
 authEl.addEventListener('keydown', e => { if (e.key === 'Escape') closeAuth(); if (e.key === 'Enter' && !cloud.user) authDo('in'); e.stopPropagation(); });

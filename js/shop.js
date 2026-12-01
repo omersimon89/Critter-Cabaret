@@ -25,7 +25,7 @@ const ISLAND_ACTS = [
   { name: 'Storm Peak', acts: ['storm'] }
 ];
 const islandOfBoss = type => Math.max(0, ISLAND_ACTS.findIndex(i => i.acts.includes(type)));
-function islandOpen(i) { return i <= 0 || (islandOpen(i - 1) && ISLAND_ACTS[i - 1].acts.every(k => save.cleared[k])); }
+function islandOpen(i) { return i <= 0 || !!save.allIslands || (islandOpen(i - 1) && ISLAND_ACTS[i - 1].acts.every(k => save.cleared[k])); }
 function isUnlocked(type) { return islandOpen(islandOfBoss(type)); }
 function lockReason(type) { const i = islandOfBoss(type), prev = ISLAND_ACTS[Math.max(0, i - 1)]; const left = prev.acts.filter(k => !save.cleared[k]).length; return 'Clear every act on ' + prev.name + ' first (' + left + ' left)'; }
 const NAMES = { gramophone: 'Gaspard Gramophone', clock: 'Tobias Ticktock', kettle: 'Captain Kettlebelly', cake: 'Marzipan Marge', magic: 'The Great Sockini', train: 'The Puffington Express', flower: 'Dame Dandelion', drum: 'Bruno Boom', storm: 'Baron Von Drizzle' };
@@ -112,6 +112,7 @@ function drawShop(t) {
   ctx.fillText('Arrows choose · Z/Enter buy · Esc leave', W / 2, 640);
 }
 function wrapText(str, x, y, maxW, lh) {
+  str = tr(str); if (hasHeb(str)) { ctx.textAlign = 'right'; x += maxW; } // Hebrew lines start on the right
   const words = str.split(' '); let line = '';
   for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
   if (line) ctx.fillText(line, x, y);
@@ -178,15 +179,4 @@ function drawLoadout(t) {
   ctx.fillText('Arrows change the charm · Enter to close', W / 2, 590);
 }
 
-// ---------- the ending ----------
-function drawEnding(t) {
-  sunburst(t, '#e6b34a', '#d7963a');
-  outlinedText('THE END', W / 2, 140, 110, '#c8323a');
-  ctx.font = `24px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center';
-  ['Baron Von Drizzle has rained himself out.', 'The sun is shining on Curtain Call Isle and the show goes on!', 'Thanks for coming to the Critter Cabaret!'].forEach((l, i) => { ctx.fillStyle = PAPER; ctx.fillText(l, W / 2, 250 + i * 40); });
-  CHAR_ORDER.forEach((c, i) => drawDancer(c, W / 2 - 330 + i * 220, 600, 1.5, t + i * 0.4, i % 2 ? -1 : 1));
-  if (Math.random() < 0.3) burst(rnd(100, W - 100), rnd(80, 400), 6, pick(['#ffe066', '#c8323a', '#7ec8ff', '#fff']), 260, 'star', 12);
-  updParts(1 / 60); drawParts();
-  if (Math.floor(t * 2) % 2) outlinedText('Press Enter to return to the island', W / 2, 670, 22, '#ffe066', 'center', FONT_B, 4);
-  hit(0, 0, W, H, () => goMap());
-}
+// ---------- the ending: the film and the credits are in extras.js ----------
