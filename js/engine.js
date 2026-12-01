@@ -98,13 +98,10 @@ function padInto(g, held) {
   if (b(15) || ax > 0.4) set('right');
   if (b(12) || ay < -0.5) set('up');
   if (b(13) || ay > 0.5) set('down');
-  if (b(0)) { set('jump'); set('ok'); }
-  if (b(2) || b(7)) set('shoot');
-  if (b(1) || b(6)) set('dash');
-  if (b(3)) set('ex');
-  if (b(5)) set('lock');
-  if (b(4)) set('swap');
-  if (b(9) || b(8) || b(17)) set('pause');
+  // the buttons for each job can be changed in Settings (PADMAP); ✕ / A always confirms in menus
+  const pm = typeof PADMAP !== 'undefined' ? PADMAP : { jump: [0], shoot: [2, 7], dash: [1, 6], ex: [3], lock: [5], swap: [4], pause: [9, 8, 17] };
+  for (const a in pm) if (pm[a].some(b)) set(a);
+  if (b(0) || pm.jump.some(b)) set('ok');
   return any;
 }
 // two players on one device: player 1 uses the keyboard and mouse, player 2 a controller
@@ -166,7 +163,7 @@ function goFull() {
 // show the on-screen controls only where you actually play
 function updateTouchUI() {
   if (!IS_TOUCH) return;
-  const playing = ['fight', 'world', 'netguest'].includes(S.mode) && !S.menu;
+  const playing = ['fight', 'netguest'].includes(S.mode) || (S.mode === 'world' && !S.menu && !S.picker);
   touchEl.classList.toggle('on', playing);
 }
 // mouse / tap on canvas UI

@@ -7,6 +7,7 @@ const DIFFS = [
 ];
 const BASE_HP = { gramophone: 2000, clock: 2400, kettle: 2800, cake: 2600, magic: 3000, train: 3100, flower: 3200, drum: 3400, storm: 3600 };
 const BOSS_HP_SCALE = 2.4;
+const actHp = type => 2600 + (BASE_HP[type] - 2000) * 0.4;
 const ORDER = ['gramophone', 'clock', 'kettle', 'cake', 'magic', 'train', 'flower', 'drum', 'storm'];
 const WORLD_BOSSES = ORDER;
 let S = { chars: ['panda', 'turtle', 'fox'], selReady: [false, true, true], onlineChar: 'panda', menuSel: 0, mode: 'title', t: 0, sel: 0, diffSel: 1, menu: null, pauseSel: 0, deathSel: 0, results: null, loadSel: 0, fade: 1, pickType: 'gramophone', lastNode: 'workshop' };
@@ -16,9 +17,9 @@ function startFight(type, diff, opts = {}) {
   if (S.chars && S.chars[0] && (NP === 1 || NET_HOST)) save.lastStar = S.chars[0];
   const D = DIFFS[diff], spec = BOSSES[type];
   const boss = spec.make(D.rm * (opts.rm || 1));
-  // the stars hit hard, so the real acts get a lot more health (a fight on Regular lasts about 1.5 to 3 minutes)
+  // every act gets about the same health, so a fight on Regular lasts roughly 1.5 to 2 minutes (later acts a little longer)
   const isAct = ACT_ORDER.includes(type) || type === 'frost';
-  boss.maxHp = boss.hp = BASE_HP[type] * D.hp * (isAct ? BOSS_HP_SCALE : 1);
+  boss.maxHp = boss.hp = (isAct ? actHp(type) : BASE_HP[type]) * D.hp;
   if (typeof NET !== 'undefined' && NET.role === 'host') netReslot();
   const players = [];
   for (let i = 0; i < NP; i++) { const pl = makePlayer(i, S.chars[i] || 'panda', 200 + i * 120, S.levels && S.levels[i]); pl.attack = (S.attack && S.attack[i]) || 0; applyTalents(pl); players.push(pl); }
@@ -30,7 +31,7 @@ function startFight(type, diff, opts = {}) {
   setupStage(game, opts);
   if (type === 'kettle') game.plats = [{ x: 300, baseY: 440, y: 440, prevY: 440, w: 170, ph: 0, dx: 0 }, { x: 610, baseY: 370, y: 370, prevY: 370, w: 170, ph: 2, dx: 0 }];
   P = [];
-  S.mode = 'fight'; S.fade = 1;
+  S.mode = 'fight'; S.fade = 1; S.menu = null; // (a menu left open on the map used to hide the phone buttons)
   Music.play(spec.music);
 }
 function knockout() {

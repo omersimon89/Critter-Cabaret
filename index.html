@@ -36,12 +36,14 @@
   #authmsg { min-height:20px; margin-top:12px; font-size:14px; text-align:center; color:#a3161f }
   #touch { position:absolute; inset:0; pointer-events:none; display:none }
   #touch.on { display:block }
-  .tb { position:absolute; pointer-events:auto; width:12%; aspect-ratio:1; border-radius:50%; border:3px solid rgba(243,227,195,.6); background:rgba(27,18,9,.4); color:var(--paper); font:700 clamp(9px,1.7vw,17px) "Special Elite",monospace; display:flex; align-items:center; justify-content:center; touch-action:none }
-  .tb.down { background:rgba(243,227,195,.4) }
-  .tb.big { width:15% }
-  .tb.small { width:8%; font-size:clamp(8px,1.3vw,13px) }
-  #stick { position:absolute; left:3%; bottom:6%; width:24%; aspect-ratio:1; border-radius:50%; border:3px solid rgba(243,227,195,.5); background:rgba(27,18,9,.3); pointer-events:auto; touch-action:none }
-  #knob { position:absolute; left:30%; top:30%; width:40%; height:40%; border-radius:50%; background:rgba(243,227,195,.55); border:3px solid rgba(27,18,9,.6) }
+  /* phone buttons: sized by the short side of the screen (so they stay small on wide phones) and see-through, so the fight shows behind them. --tb is the size chosen in Settings */
+  #touch { --tb:1; --u:calc(var(--tb) * 1vmin) }
+  .tb { position:absolute; pointer-events:auto; width:calc(var(--u) * 13); aspect-ratio:1; border-radius:50%; border:2px solid rgba(243,227,195,.5); background:rgba(27,18,9,.22); color:rgba(243,227,195,.9); font:700 calc(var(--u) * 2.6) "Special Elite",monospace; display:flex; align-items:center; justify-content:center; touch-action:none; text-shadow:0 1px 2px #000 }
+  .tb.down { background:rgba(243,227,195,.45) }
+  .tb.big { width:calc(var(--u) * 16) }
+  .tb.small { width:calc(var(--u) * 10); font-size:calc(var(--u) * 2.1) }
+  #stick { position:absolute; left:calc(var(--u) * 3 + env(safe-area-inset-left, 0px)); bottom:calc(var(--u) * 4); width:calc(var(--u) * 30); aspect-ratio:1; border-radius:50%; border:2px solid rgba(243,227,195,.45); background:rgba(27,18,9,.18); pointer-events:auto; touch-action:none }
+  #knob { position:absolute; left:30%; top:30%; width:40%; height:40%; border-radius:50%; background:rgba(243,227,195,.45); border:2px solid rgba(27,18,9,.5) }
   #rotate { position:fixed; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:16px; background:var(--bg); color:var(--paper); font:22px "Limelight",Georgia,serif; text-align:center; padding:24px; z-index:5 }
   #rotate span { font-size:64px; display:block; animation:tilt 1.6s ease-in-out infinite }
   @keyframes tilt { 0%,30% { transform:rotate(0) } 60%,100% { transform:rotate(90deg) } }
@@ -56,13 +58,13 @@
   <input id="codein" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="4" aria-label="Room code">
   <div id="touch">
     <div id="stick"><div id="knob"></div></div>
-    <div class="tb big" data-a="jump"  data-t="JUMP" style="right:2%;bottom:5%">JUMP</div>
-    <div class="tb big" data-a="shoot" data-t="FIRE" style="right:19%;bottom:9%">FIRE</div>
-    <div class="tb" data-a="dash"  data-t="DASH" style="right:4%;bottom:31%">DASH</div>
-    <div class="tb" data-a="ex"    style="right:19%;bottom:34%">EX</div>
-    <div class="tb small" data-a="lock"  data-t="LOCK" style="right:35%;bottom:6%">LOCK</div>
-    <div class="tb small" data-a="swap"  data-t="SWAP" style="right:33%;bottom:24%">SWAP</div>
-    <div class="tb small" data-a="pause" style="right:2%;top:3%">II</div>
+    <div class="tb big" data-a="jump"  data-t="JUMP" style="right:calc(var(--u) * 2 + env(safe-area-inset-right, 0px));bottom:calc(var(--u) * 3)">JUMP</div>
+    <div class="tb big" data-a="shoot" data-t="FIRE" style="right:calc(var(--u) * 20 + env(safe-area-inset-right, 0px));bottom:calc(var(--u) * 5)">FIRE</div>
+    <div class="tb" data-a="dash"  data-t="DASH" style="right:calc(var(--u) * 3.5 + env(safe-area-inset-right, 0px));bottom:calc(var(--u) * 21)">DASH</div>
+    <div class="tb" data-a="ex"    style="right:calc(var(--u) * 19 + env(safe-area-inset-right, 0px));bottom:calc(var(--u) * 23)">EX</div>
+    <div class="tb small" data-a="lock"  data-t="LOCK" style="right:calc(var(--u) * 38 + env(safe-area-inset-right, 0px));bottom:calc(var(--u) * 3)">LOCK</div>
+    <div class="tb small" data-a="swap"  data-t="SWAP" style="right:calc(var(--u) * 34 + env(safe-area-inset-right, 0px));bottom:calc(var(--u) * 16)">SWAP</div>
+    <div class="tb small" data-a="pause" style="right:calc(var(--u) * 2 + env(safe-area-inset-right, 0px));top:calc(var(--u) * 2)">II</div>
   </div>
 </div>
 <div id="rotate"><span>📱</span><b data-t="Turn your phone sideways to play">Turn your phone sideways to play</b></div>
@@ -90,44 +92,44 @@
 </div>
 <div id="err" hidden style="position:fixed;left:12px;right:12px;bottom:12px;z-index:9;background:#f3e3c3;color:#1b1209;border:3px solid #c8323a;border-radius:10px;padding:10px 14px;font:14px/1.4 'Courier New',monospace;white-space:pre-wrap;user-select:text;-webkit-user-select:text"></div>
 <script>
-  window.GAME_VERSION = '18'; // bump this (and the ?v= on every script below) with each update
+  window.GAME_VERSION = '19'; // bump this (and the ?v= on every script below) with each update
   // shows any startup error on screen instead of leaving a black box
   window.showErr = function (msg) { var el = document.getElementById('err'); el.hidden = false; el.textContent = 'Something went wrong:\n' + msg; };
   window.addEventListener('error', function (e) { showErr((e.message || 'Unknown error') + (e.filename ? '\n' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno : '')); });
 </script>
-<script src="js/cloud-config.js?v=18"></script>
-<script src="js/engine.js?v=18"></script>
-<script src="js/settings.js?v=18"></script>
-<script src="js/lang.js?v=18"></script>
-<script src="js/draw.js?v=18"></script>
-<script src="js/heroes.js?v=18"></script>
-<script src="js/player.js?v=18"></script>
-<script src="js/kits.js?v=18"></script>
-<script src="js/heroes2.js?v=18"></script>
-<script src="js/bosses.js?v=18"></script>
-<script src="js/bosses2.js?v=18"></script>
-<script src="js/bosses3.js?v=18"></script>
-<script src="js/bosses4.js?v=18"></script>
-<script src="js/shop.js?v=18"></script>
-<script src="js/collect.js?v=18"></script>
-<script src="js/levels.js?v=18"></script>
-<script src="js/talents.js?v=18"></script>
-<script src="js/heroes3.js?v=18"></script>
-<script src="js/saves.js?v=18"></script>
-<script src="js/stars.js?v=18"></script>
-<script src="js/world.js?v=18"></script>
-<script src="js/game.js?v=18"></script>
-<script src="js/challenges.js?v=18"></script>
-<script src="js/stages.js?v=18"></script>
-<script src="js/pvp2.js?v=18"></script>
-<script src="js/wanderers.js?v=18"></script>
-<script src="js/story.js?v=18"></script>
-<script src="js/net.js?v=18"></script>
-<script src="js/extras.js?v=18"></script>
-<script src="js/frost.js?v=18"></script>
-<script src="js/bosses5.js?v=18"></script>
-<script src="js/jamboree.js?v=18"></script>
-<script src="js/bosses6.js?v=18"></script>
+<script src="js/cloud-config.js?v=19"></script>
+<script src="js/engine.js?v=19"></script>
+<script src="js/settings.js?v=19"></script>
+<script src="js/lang.js?v=19"></script>
+<script src="js/draw.js?v=19"></script>
+<script src="js/heroes.js?v=19"></script>
+<script src="js/player.js?v=19"></script>
+<script src="js/kits.js?v=19"></script>
+<script src="js/heroes2.js?v=19"></script>
+<script src="js/bosses.js?v=19"></script>
+<script src="js/bosses2.js?v=19"></script>
+<script src="js/bosses3.js?v=19"></script>
+<script src="js/bosses4.js?v=19"></script>
+<script src="js/shop.js?v=19"></script>
+<script src="js/collect.js?v=19"></script>
+<script src="js/levels.js?v=19"></script>
+<script src="js/talents.js?v=19"></script>
+<script src="js/heroes3.js?v=19"></script>
+<script src="js/saves.js?v=19"></script>
+<script src="js/stars.js?v=19"></script>
+<script src="js/world.js?v=19"></script>
+<script src="js/game.js?v=19"></script>
+<script src="js/challenges.js?v=19"></script>
+<script src="js/stages.js?v=19"></script>
+<script src="js/pvp2.js?v=19"></script>
+<script src="js/wanderers.js?v=19"></script>
+<script src="js/story.js?v=19"></script>
+<script src="js/net.js?v=19"></script>
+<script src="js/extras.js?v=19"></script>
+<script src="js/frost.js?v=19"></script>
+<script src="js/bosses5.js?v=19"></script>
+<script src="js/jamboree.js?v=19"></script>
+<script src="js/bosses6.js?v=19"></script>
 <script>
   // the installable app: keep a copy of the game for offline play (needs https, or localhost while testing)
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=' + window.GAME_VERSION).catch(function () {}); });
