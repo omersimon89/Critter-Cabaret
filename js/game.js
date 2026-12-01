@@ -130,6 +130,7 @@ function drawFight(t) {
   if (!g.scroll && !g.flight && !g.pvp) drawBgLive(g.type, t);
   if (g.scroll) { ctx.save(); ctx.translate(-g.scroll.camX, 0); drawRunGround(g, t); }
   for (const pl of g.plats) {
+    if (pl.noDraw) continue; // the boss draws these itself
     if (g.scroll || g.pvp) { rrect(pl.x - pl.w / 2, pl.y, pl.w, 22, 6, g.pvp ? '#c9b27a' : '#a8703a', 4); ctx.strokeStyle = 'rgba(27,18,9,.35)'; ctx.lineWidth = 2; for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(pl.x - pl.w / 2 + k * pl.w / 4, pl.y + 2); ctx.lineTo(pl.x - pl.w / 2 + k * pl.w / 4, pl.y + 20); ctx.stroke(); } continue; }
     ell(pl.x, pl.y + 10, pl.w / 2, 18, '#fbf7ee', 5);
     ell(pl.x, pl.y + 4, pl.w / 2 - 22, 9, '#e8e0cc', 3);

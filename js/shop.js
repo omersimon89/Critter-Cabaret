@@ -25,9 +25,11 @@ const ISLAND_ACTS = [
   { name: 'Storm Peak', acts: ['storm'] }
 ];
 const islandOfBoss = type => Math.max(0, ISLAND_ACTS.findIndex(i => i.acts.includes(type)));
-function islandOpen(i) { return i <= 0 || !!save.allIslands || (islandOpen(i - 1) && ISLAND_ACTS[i - 1].acts.every(k => save.cleared[k])); }
+// an island opens once every act on the island before it is cleared ("after" picks a different island to wait for)
+const islandBefore = i => (ISLAND_ACTS[i] && ISLAND_ACTS[i].after !== undefined) ? ISLAND_ACTS[i].after : i - 1;
+function islandOpen(i) { if (i <= 0 || save.allIslands) return true; const b = islandBefore(i); return islandOpen(b) && ISLAND_ACTS[b].acts.every(k => save.cleared[k]); }
 function isUnlocked(type) { return islandOpen(islandOfBoss(type)); }
-function lockReason(type) { const i = islandOfBoss(type), prev = ISLAND_ACTS[Math.max(0, i - 1)]; const left = prev.acts.filter(k => !save.cleared[k]).length; return 'Clear every act on ' + prev.name + ' first (' + left + ' left)'; }
+function lockReason(type) { const i = islandOfBoss(type), prev = ISLAND_ACTS[Math.max(0, islandBefore(i))]; const left = prev.acts.filter(k => !save.cleared[k]).length; return 'Clear every act on ' + prev.name + ' first (' + left + ' left)'; }
 const NAMES = { gramophone: 'Gaspard Gramophone', clock: 'Tobias Ticktock', kettle: 'Captain Kettlebelly', cake: 'Marzipan Marge', magic: 'The Great Sockini', train: 'The Puffington Express', flower: 'Dame Dandelion', drum: 'Bruno Boom', storm: 'Baron Von Drizzle' };
 const bossName = k => NAMES[k];
 function nextAct() { return ACT_ORDER.find(k => isUnlocked(k) && !save.cleared[k]); }

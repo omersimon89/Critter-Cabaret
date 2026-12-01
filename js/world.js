@@ -1,6 +1,8 @@
 // ===== Critter Cabaret — Curtain Call Isle, the walkable overworld =====
 'use strict';
-const WW = 3400, WH = 2200;
+const WW = 4700, WH = 2200;
+// the random scenery of the first islands is laid out in the original 3400-wide area, so it never moves when the map grows
+const GEN_W = 3400;
 // four islands joined by bridges; a bridge opens once every act on the island before it is cleared
 const ISLANDS = [
   { id: 'home', grass: '#93bf63', light: 'rgba(190,225,120,.45)', dark: 'rgba(80,130,55,.32)', hub: { x: 900, y: 1525 },
@@ -67,7 +69,7 @@ function solids() {
 let SOLIDS = [];
 function freeSpot(R, minR, tries = 2000) {
   for (let i = 0; i < tries; i++) {
-    const x = R() * WW, y = R() * WH;
+    const x = R() * GEN_W, y = R() * WH;
     if (!inBlobs(LAND, x, y, 0.85)) continue;
     if (NODES.some(n => Math.hypot(n.x - x, n.y - y) < n.r + minR + 40)) continue;
     if (NPCS.some(n => Math.hypot(n.x - x, n.y - y) < minR + 60)) continue;
@@ -94,7 +96,7 @@ function buildWorld() {
   TREES = [];
   let tries = 0;
   while (TREES.length < 120 && tries++ < 6000) {
-    const x = R() * WW, y = R() * WH;
+    const x = R() * GEN_W, y = R() * WH;
     if (!inBlobs(LAND, x, y, 0.88)) continue;
     if (NODES.some(n => Math.hypot(n.x - x, n.y - y) < n.r + 110)) continue;
     if (NPCS.some(n => Math.hypot(n.x - x, n.y - y) < 120)) continue;
@@ -111,7 +113,7 @@ function buildWorld() {
   COINS = [];
   tries = 0;
   while (COINS.length < 12 && tries++ < 5000) {
-    const x = R() * WW, y = R() * WH;
+    const x = R() * GEN_W, y = R() * WH;
     if (!inBlobs(LAND, x, y, 0.85)) continue;
     if (SOLIDS.some(s => Math.hypot(s.x - x, s.y - y) < s.r + 40)) continue;
     if (COINS.some(c => Math.hypot(c.x - x, c.y - y) < 300)) continue;
@@ -127,8 +129,8 @@ function buildWorld() {
   g.fillStyle = og; g.fillRect(0, 0, WW, WH);
   for (const [m, a] of [[1.2, 0.12], [1.12, 0.18], [1.06, 0.22]]) { g.fillStyle = `rgba(150,225,215,${a})`; landPath(g, m); g.fill(); }
   g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 3; g.lineCap = 'round';
-  for (let i = 0; i < 700; i++) { const x = R() * WW, y = R() * WH; if (inBlobs(LAND, x, y, 1.1)) continue; const s = 0.6 + R(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 12 * s, y - 7 * s, x + 24 * s, y); g.quadraticCurveTo(x + 36 * s, y + 7 * s, x + 48 * s, y); g.stroke(); }
-  for (let i = 0; i < 70; i++) { const x = R() * WW, y = R() * WH; if (inBlobs(LAND, x, y, 1.08) || !inBlobs(LAND, x, y, 1.25)) continue; g.fillStyle = '#7d7f86'; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 12 + R() * 14, 8 + R() * 8, 0, Math.PI, TAU); g.closePath(); g.fill(); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y + 2, 22, 5, 0, 0, Math.PI); g.stroke(); }
+  for (let i = 0; i < 700; i++) { const x = R() * GEN_W, y = R() * WH; if (inBlobs(LAND, x, y, 1.1)) continue; const s = 0.6 + R(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 12 * s, y - 7 * s, x + 24 * s, y); g.quadraticCurveTo(x + 36 * s, y + 7 * s, x + 48 * s, y); g.stroke(); }
+  for (let i = 0; i < 70; i++) { const x = R() * GEN_W, y = R() * WH; if (inBlobs(LAND, x, y, 1.08) || !inBlobs(LAND, x, y, 1.25)) continue; g.fillStyle = '#7d7f86'; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 12 + R() * 14, 8 + R() * 8, 0, Math.PI, TAU); g.closePath(); g.fill(); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y + 2, 22, 5, 0, 0, Math.PI); g.stroke(); }
   // compass rose
   g.save(); g.translate(170, WH - 170); g.strokeStyle = INK; g.lineWidth = 4; g.fillStyle = 'rgba(243,227,195,.85)';
   g.beginPath(); g.arc(0, 0, 80, 0, TAU); g.fill(); g.stroke();
@@ -153,7 +155,7 @@ function buildWorld() {
   g.strokeStyle = INK; g.lineWidth = 10; for (const [cx, cy, rx, ry] of LAND) { g.beginPath(); g.ellipse(cx, cy, rx * 1.02, ry * 1.02, 0, 0, TAU); g.stroke(); }
   ISLANDS.forEach((il, i) => { g.fillStyle = i === 3 ? '#b9b2a2' : i === 1 ? '#f6e3c3' : '#ecd59a'; landPath(g, 1.02, il.blobs); g.fill(); });
   g.fillStyle = 'rgba(190,150,90,.35)'; landPath(g, 0.995); g.fill();
-  for (let i = 0; i < 260; i++) { const x = R() * WW, y = R() * WH; if (!inBlobs(LAND, x, y, 1.015) || inBlobs(LAND, x, y, 0.965)) continue; if (i % 5 === 0) { g.save(); g.translate(x, y); g.rotate(R() * 6); g.fillStyle = '#e8925a'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, rr = k % 2 ? 3 : 8; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); g.restore(); } else { g.fillStyle = 'rgba(255,250,235,.9)'; g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); } }
+  for (let i = 0; i < 260; i++) { const x = R() * GEN_W, y = R() * WH; if (!inBlobs(LAND, x, y, 1.015) || inBlobs(LAND, x, y, 0.965)) continue; if (i % 5 === 0) { g.save(); g.translate(x, y); g.rotate(R() * 6); g.fillStyle = '#e8925a'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, rr = k % 2 ? 3 : 8; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); g.restore(); } else { g.fillStyle = 'rgba(255,250,235,.9)'; g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); } }
   // ---- grass, each island in its own colours ----
   ISLANDS.forEach((il, i) => {
     g.fillStyle = il.grass; landPath(g, 0.965, il.blobs); g.fill();
@@ -167,7 +169,7 @@ function buildWorld() {
   });
   for (let i = 0; i < 14; i++) { const s = freeSpot(R, 70, 300); if (!s) continue; const gr = g.createRadialGradient(s.x - 20, s.y - 20, 4, s.x, s.y, 90); gr.addColorStop(0, 'rgba(255,255,230,.35)'); gr.addColorStop(1, 'rgba(110,160,70,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(s.x, s.y, 110, 60, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(40,60,30,.3)'; g.lineWidth = 3; g.beginPath(); g.ellipse(s.x, s.y + 6, 100, 50, 0, 0.2, Math.PI - 0.2); g.stroke(); }
   for (let i = 0; i < 2400; i++) {
-    const x = R() * WW, y = R() * WH; if (!inBlobs(LAND, x, y, 0.94)) continue;
+    const x = R() * GEN_W, y = R() * WH; if (!inBlobs(LAND, x, y, 0.94)) continue;
     const k = i % 4, isl = islandAt(x, y);
     if (k === 0) { g.strokeStyle = isl === 3 ? 'rgba(40,40,40,.5)' : 'rgba(50,90,30,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4, y - 9); g.moveTo(x + 3, y); g.lineTo(x + 3, y - 11); g.moveTo(x + 6, y); g.lineTo(x + 10, y - 8); g.stroke(); }
     else if (k === 1 && isl !== 3) { g.fillStyle = 'rgba(70,120,45,.5)'; for (let q = 0; q < 3; q++) { g.beginPath(); g.arc(x + Math.cos(q * 2.1) * 4, y + Math.sin(q * 2.1) * 4, 3.5, 0, TAU); g.fill(); } }
@@ -762,7 +764,7 @@ function drawIslandFog(t) {
     rrect(h.x - 230, h.y - 170, 460, 84, 14, PAPER, 5);
     outlinedText('LOCKED: ' + islandName(i).toUpperCase(), h.x, h.y - 142, 26, '#c8323a', 'center', FONT_D, 0.01, 440);
     ctx.font = `15px ${FONT_B}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const prev = ISLAND_ACTS[i - 1], left = prev.acts.filter(k => !save.cleared[k]).length;
+    const prev = ISLAND_ACTS[islandBefore(i)], left = prev.acts.filter(k => !save.cleared[k]).length;
     ctx.fillText('Clear every act on ' + prev.name + ' to open the bridge (' + left + ' left)', h.x, h.y - 108, 440);
     drawPadlock(h.x, h.y - 30, t);
   });

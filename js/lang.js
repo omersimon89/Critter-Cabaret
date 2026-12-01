@@ -215,6 +215,22 @@ const HE = {
   'And from that day on, the coolest seat at the Critter Cabaret belonged to the Ice King.': 'ומאותו יום, המקום הכי קריר בקברט החיות היה שייך למלך הקרח.',
   'Trying again...': 'מנסה שוב...', 'Could not reach the online server': 'אין חיבור לשרת האונליין',
   '. Check the internet, or try another Wi-Fi or mobile data.': '. בדקו את האינטרנט, או נסו Wi-Fi אחר או גלישה סלולרית.',
+  // ---- Jamboree Isle ----
+  'Jamboree Isle': 'אי הג\'מבורי', 'The Courthouse': 'בית המשפט', 'The Toy Shop': 'חנות הצעצועים', 'The Scrapyard': 'מגרש הגרוטאות', 'The Breakfast Diner': 'מסעדת ארוחת הבוקר', 'The Royal Hive': 'הכוורת המלכותית',
+  'COURT': 'בית משפט', 'TOYS': 'צעצועים', 'SCRAPYARD': 'גרוטאות', 'DINER': 'מסעדה', 'ROYAL HIVE': 'הכוורת',
+  'Judge Tipsy Scales': 'השופט מאזניים', 'Babushka Belle': 'בבושקה בל', 'Maxwell Magnet': 'מקסוול מגנט', 'Toasty McCrumb': 'טוסטי מקפירור', 'Queen Honeybun': 'המלכה דבשונית',
+  'Act IX': 'מופע 9', 'Act X': 'מופע 10', 'Act XI': 'מופע 11', 'Act XII': 'מופע 12', 'Act XIII': 'מופע 13',
+  'ACT IX': 'מופע 9', 'ACT X': 'מופע 10', 'ACT XI': 'מופע 11', 'ACT XII': 'מופע 12', 'ACT XIII': 'מופע 13',
+  'Order! Order! Every star gets weighed in my court!': 'סדר! סדר! כל כוכב נשקל בבית המשפט שלי!', 'There is always a little more of me inside, dear!': 'תמיד יש עוד קצת ממני בפנים, יקירי!',
+  'You will find me simply... irresistible!': 'אתה פשוט לא תוכל לעמוד בפניי... ממש!', 'Rise and shine! You are toast!': 'בוקר טוב! אתה טוסט!', 'Bow before the queen, or bee-ware the sting!': 'השתחוו למלכה, או היזהרו מהעוקץ!',
+  'Then I hope I am light on my feet!': 'אז אני מקווה שאני קל על הרגליים!', 'Mind the pans, defendant. One misstep and down you go!': 'שים לב לכפות, נאשם. צעד אחד לא נכון ואתה נופל!',
+  'The court finds you... rather well balanced. Case dismissed!': 'בית המשפט מוצא אותך... מאוזן למדי. התיק נסגר!',
+  'Oh, a visitor! There is always a little more of me inside, dear!': 'אוי, אורח! תמיד יש עוד קצת ממני בפנים, יקירי!', 'Then I will just keep going until I find the last one!': 'אז אני אמשיך עד שאמצא את האחרונה!',
+  'That was the smallest of me. You have earned a nice cup of tea.': 'זאת הייתה הקטנה ביותר שלי. הרווחת כוס תה טובה.',
+  'Sorry, I am not that attracted to you.': 'סליחה, אני לא כל כך נמשך אליך.', 'Positively beaten... and negatively happy about it.': 'מובס באופן חיובי... ושמח באופן שלילי.',
+  'Then I will butter you up first!': 'אז קודם אמרח עליך חמאה!', 'Ding! I am done. Well done, even. A little crispy, but done.': 'דינג! סיימתי. עשוי היטב, אפילו. קצת פריך, אבל מוכן.',
+  'Your Majesty, I came to buzz in on the show!': 'הוד מלכותך, באתי לזמזם במופע!', 'You are the bee\'s knees, little star. My hive will dance for you.': 'אתה מדהים, כוכב קטן. הכוורת שלי תרקוד בשבילך.',
+  'Jamboree Isle is cheering! Every act there is back with the Cabaret.': 'אי הג\'מבורי מריע! כל המופעים שם חזרו לקברט.',
   // ---- secret code ----
   'Type the secret code': 'הקלידו את הקוד הסודי', 'ALL ISLANDS OPEN!': 'כל האיים פתוחים!', 'Islands are back to normal': 'האיים חזרו לרגיל', 'Wrong code': 'קוד שגוי', 'ALL ISLANDS': 'כל האיים',
   // ---- story ----

@@ -105,7 +105,7 @@ function updatePlayer(p, dt, inp) {
     }
   }
   if (!p.onGround) p.plat = null;
-  if (g.scroll && p.y > FLOOR + 220) fellInPit(p);
+  if ((g.scroll || g.noFloor) && p.y > FLOOR + 220) fellInPit(p);
   if (!was && p.onGround) { p.sq = -0.2; p.airDashed = false; sfx.land(); puff(p.x, p.y, 3, '#e9dcc0', 10); }
   if (p.onGround) p.airDashed = false;
   if (p.onGround && Math.abs(p.vx) > 5) { p.runT += dt; if (Math.random() < 0.08) puff(p.x - p.facing * 10, p.y - 4, 1, '#e9dcc0', 8); }

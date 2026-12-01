@@ -70,7 +70,8 @@ const RUN_STAGES = [
   { id: 'run1', name: 'Meadow Dash', desc: 'A sunny run through the fields. Mini-boss: Gearsy the toy robot.', len: 6400, seed: 11, theme: 'meadow' },
   { id: 'run2', name: 'Rooftop Run', desc: 'Leap across the town rooftops at dusk. Harder!', len: 7400, seed: 23, theme: 'roof' }
 ];
-function inGap(g, x) { return g.scroll && g.scroll.gaps.some(([a, b]) => x > a && x < b); }
+// a pit in a running stage, or no floor at all (the scale fight hangs over a chasm)
+function inGap(g, x) { return !!g && (!!g.noFloor || (!!g.scroll && g.scroll.gaps.some(([a, b]) => x > a && x < b))); }
 function drawWalker(o) { ctx.save(); ctx.translate(o.x, o.y); ctx.scale(o.vx > 0 ? -1 : 1, 1); if (o.flash > 0) ctx.filter = 'brightness(2)'; const w = Math.sin(o.t * 12); for (const s of [-1, 1]) hose(s * 10, 6, s * 14, 14, s * 12 + w * 4 * s, 20, 5); ell(0, -6, 26, 18, '#c8323a', 4); for (const x of [-10, 4]) ell(x, -14, 5, 5, '#1b1209', 0); ell(-22, -2, 10, 10, '#1b1209', 3); pieEye(-24, -4, 4, 5, -1, 0, { lw: 1.5 }); ctx.restore(); }
 function drawTurret(o) { ctx.save(); ctx.translate(o.x, o.y); if (o.flash > 0) ctx.filter = 'brightness(2)'; rrect(-24, -10, 48, 30, 6, '#6f6a62', 4); const a = o.aim || Math.PI; ctx.save(); ctx.translate(0, -12); ctx.rotate(a); rrect(0, -9, 36, 18, 6, '#3a3631', 4); ctx.restore(); ell(0, -12, 16, 16, '#9aa3ad', 4); pieEye(-4, -14, 4, 5, Math.cos(a), Math.sin(a), { lw: 1.5 }); ctx.restore(); }
 function drawCoinHz(o, t) { ctx.save(); ctx.globalAlpha = 0.25; ell(o.x, o.y + 4, 12, 4, INK, 0); ctx.restore(); drawCoin(o.x, o.y - 6 + Math.sin(t * 4 + o.x) * 4, 14, t + o.x); }
@@ -386,6 +387,7 @@ function setupStage(g, opts) {
   if (spec.run) setupRun(g, spec.run);
   if (spec.fly) { g.flight = true; g.players.forEach((p, i) => { p.plane = true; p.x = 220; p.y = 280 + i * 110; p.onGround = false; }); }
   if (spec.pvp) setupArena(g);
+  if (spec.setup) spec.setup(g); // a boss with its own arena (the scale's hanging pans)
   if (opts && opts.daily) {
     g.daily = opts.daily;
     if (opts.daily.mod.id === 'glass') { g.pmult = 2; g.players.forEach(p => { p.hp = 1; }); }
@@ -452,7 +454,8 @@ function fellInPit(p) {
   const g = game; if (p.dead) return;
   p.inv = 0; hurtPlayer(p);
   if (p.dead) return;
-  p.x = clamp(p.safeX || g.scroll.camX + 120, xLo(g), xHi(g)); p.y = FLOOR - 320; p.vy = 0; p.onGround = false; p.inv = Math.max(p.inv, 1.6);
+  const spot = g.safeSpot ? g.safeSpot(p) : { x: clamp(p.safeX || g.scroll.camX + 120, xLo(g), xHi(g)), y: FLOOR - 320 };
+  p.x = spot.x; p.y = spot.y; p.vy = 0; p.onGround = false; p.inv = Math.max(p.inv, 1.6);
   puff(p.x, p.y, 6);
 }
 function drawPvpHud(g, t) {
