@@ -49,7 +49,7 @@ function mkTut() {
 // =================================================================
 const DAILY_MODS = [
   { id: 'glass', name: 'Glass Cannon', desc: 'You have only 1 HP, but you hit twice as hard' },
-  { id: 'clock', name: 'Beat the Clock', desc: 'Win within 100 seconds' },
+  { id: 'clock', name: 'Beat the Clock', desc: 'Win within 160 seconds' },
   { id: 'turbo', name: 'Turbo Boss', desc: 'The boss attacks 35% faster' }
 ];
 function dayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
@@ -391,7 +391,7 @@ function setupStage(g, opts) {
   if (opts && opts.daily) {
     g.daily = opts.daily;
     if (opts.daily.mod.id === 'glass') { g.pmult = 2; g.players.forEach(p => { p.hp = 1; }); }
-    if (opts.daily.mod.id === 'clock') g.timeLimit = 100;
+    if (opts.daily.mod.id === 'clock') g.timeLimit = 160;
   }
 }
 function finishStage() {

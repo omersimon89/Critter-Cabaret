@@ -105,7 +105,7 @@ const HE = {
   'Learn the moves: jump, attack, dash, duck, parry, EX and super.': 'למדו את המהלכים: קפיצה, התקפה, דאש, התכופפות, פארי, EX וסופר.',
   'A new Daily Show every day (Golden Chest once a day). Challenges: Silver Chest the first time, then Wooden.': 'מופע יומי חדש כל יום (תיבת זהב פעם ביום). אתגרים: תיבת כסף בפעם הראשונה, אחר כך תיבת עץ.',
   'Arrows choose ·': 'חצים לבחירה ·', 'start ·': 'התחלה ·', 'leave': 'יציאה', 'First clear': 'ניצחון ראשון', 'Cleared': 'הושלם',
-  'Glass Cannon': 'תותח זכוכית', 'Beat the Clock': 'נגד השעון', 'Turbo Boss': 'בוס טורבו', 'You have only 1 HP, but you hit twice as hard': 'יש לכם רק 1 חיים, אבל אתם מכים פי 2', 'Win within 100 seconds': 'נצחו תוך 100 שניות', 'The boss attacks 35% faster': 'הבוס תוקף מהר יותר ב-35%',
+  'Glass Cannon': 'תותח זכוכית', 'Beat the Clock': 'נגד השעון', 'Turbo Boss': 'בוס טורבו', 'You have only 1 HP, but you hit twice as hard': 'יש לכם רק 1 חיים, אבל אתם מכים פי 2', 'Win within 160 seconds': 'נצחו תוך 160 שניות', 'The boss attacks 35% faster': 'הבוס תוקף מהר יותר ב-35%',
   'Meadow Dash': 'ריצת האחו', 'Rooftop Run': 'ריצה על הגגות', 'Cloud Cruise': 'שיוט בעננים', 'Sunset Sortie': 'טיסת השקיעה',
   'A sunny run through the fields. Mini-boss: Gearsy the toy robot.': 'ריצה שמשית בשדות. מיני-בוס: גירזי הרובוט.', 'Leap across the town rooftops at dusk. Harder!': 'קפיצות על גגות העיר בערב. קשה יותר!',
   'Fly through the clouds. Boss: the Wind-Up Zeppelin.': 'טוסו בין העננים. בוס: צפלין הקפיץ.', 'A tougher flight at sunset with more enemies.': 'טיסה קשה יותר בשקיעה עם יותר אויבים.',

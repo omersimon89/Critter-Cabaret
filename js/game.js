@@ -6,6 +6,7 @@ const DIFFS = [
   { name: 'Expert', rm: 1.3, hp: 1.25 }
 ];
 const BASE_HP = { gramophone: 2000, clock: 2400, kettle: 2800, cake: 2600, magic: 3000, train: 3100, flower: 3200, drum: 3400, storm: 3600 };
+const BOSS_HP_SCALE = 2.4;
 const ORDER = ['gramophone', 'clock', 'kettle', 'cake', 'magic', 'train', 'flower', 'drum', 'storm'];
 const WORLD_BOSSES = ORDER;
 let S = { chars: ['panda', 'turtle', 'fox'], selReady: [false, true, true], onlineChar: 'panda', menuSel: 0, mode: 'title', t: 0, sel: 0, diffSel: 1, menu: null, pauseSel: 0, deathSel: 0, results: null, loadSel: 0, fade: 1, pickType: 'gramophone', lastNode: 'workshop' };
@@ -15,7 +16,9 @@ function startFight(type, diff, opts = {}) {
   if (S.chars && S.chars[0] && (NP === 1 || NET_HOST)) save.lastStar = S.chars[0];
   const D = DIFFS[diff], spec = BOSSES[type];
   const boss = spec.make(D.rm * (opts.rm || 1));
-  boss.maxHp = boss.hp = BASE_HP[type] * D.hp;
+  // the stars hit hard, so the real acts get a lot more health (a fight on Regular lasts about 1.5 to 3 minutes)
+  const isAct = ACT_ORDER.includes(type) || type === 'frost';
+  boss.maxHp = boss.hp = BASE_HP[type] * D.hp * (isAct ? BOSS_HP_SCALE : 1);
   if (typeof NET !== 'undefined' && NET.role === 'host') netReslot();
   const players = [];
   for (let i = 0; i < NP; i++) { const pl = makePlayer(i, S.chars[i] || 'panda', 200 + i * 120, S.levels && S.levels[i]); pl.attack = (S.attack && S.attack[i]) || 0; applyTalents(pl); players.push(pl); }
