@@ -87,6 +87,9 @@ function buildPaths() {
   PATHS = [];
   for (const n of NODES) { const isl = ISLANDS[Math.max(0, islandAt(n.x, n.y))]; PATHS.push(curve(isl.hub, { x: n.x, y: n.y + n.r * 0.6 })); }
   for (const br of BRIDGES) { PATHS.push(curve(ISLANDS[br.from].hub, br.a)); PATHS.push(curve(ISLANDS[br.to].hub, br.b)); }
+  // a door that already sits on another road from the same plaza needs no road of its own (it showed as a broken double road)
+  const passesNear = (cv, p, d) => { for (let k = 0.2; k <= 0.97; k += 0.01) { const q = qpt(cv[0], cv[1], cv[2], k); if (Math.hypot(q.x - p.x, q.y - p.y) < d) return true; } return false; };
+  PATHS = PATHS.filter(cv => !PATHS.some(o => o !== cv && o[0] === cv[0] && passesNear(o, cv[2], 45)));
 }
 function buildWorld() {
   const R = mulberry(4242);
@@ -213,10 +216,6 @@ function buildWorld() {
       }
     }
   });
-  // the dock under the ship
-  g.fillStyle = '#8a5a30'; g.strokeStyle = INK; g.lineWidth = 4;
-  g.beginPath(); g.rect(1340, 1710, 120, 40); g.fill(); g.stroke();
-  for (let x = 1350; x < 1460; x += 18) { g.beginPath(); g.moveTo(x, 1710); g.lineTo(x, 1750); g.stroke(); }
 }
 // ---- animated scenery drawn on top of the map ----
 const BOATS = [{ a: 0.4, sp: 0.03, col: '#c8323a' }, { a: 3.4, sp: -0.025, col: '#2f5e9e' }];
@@ -800,7 +799,7 @@ function mapMenuAct(i) {
   else if (i === 2) goBoard('world');
   else if (i === 3) goSettings('world');
   else if (i === 4) { S.menu = null; goSlots(); }
-  else if (i === 5) startEnding(!!(save.cleared.storm || save.allIslands)); // the film only once the finale is won (no spoilers)
+  else if (i === 5) startEnding(!!(save.cleared.frost || save.allIslands)); // the film only once the finale is won (no spoilers)
   else { S.menu = null; goMenu(); }
 }
 function updateMapMenu() {

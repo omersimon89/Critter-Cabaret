@@ -216,7 +216,7 @@ function filmSunrise(k, t) {
   // rain fades out
   ctx.strokeStyle = 'rgba(168,216,255,.7)'; ctx.lineWidth = 2;
   for (let i = 0; i < Math.round((1 - e) * 90); i++) { const x = (i * 137 + t * 80) % W, y = (i * 89 + t * 900) % H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 8, y + 26); ctx.stroke(); }
-  caption('The storm clouds rolled away...', k);
+  caption('The ice melted and the storm clouds rolled away...', k);
 }
 function filmSpotlight(k, t) {
   const s = (k - 7) / 7;
@@ -240,7 +240,7 @@ function filmParade(k, t) {
   ctx.fillStyle = '#7c3a22'; ctx.fillRect(0, 600, W, H - 600); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 600); ctx.lineTo(W, 600); ctx.stroke();
   // bunting
   for (let i = 0; i < 22; i++) shape(() => { const x = i * 62; ctx.moveTo(x, 0); ctx.lineTo(x + 62, 0); ctx.lineTo(x + 31, 44 + Math.sin(t * 3 + i) * 4); ctx.closePath(); }, ['#c8323a', '#ffe066', '#3e7cc9', '#7aa36b'][i % 4], 3);
-  ACT_ORDER.forEach((type, i) => {
+  [...ACT_ORDER, 'frost'].forEach((type, i) => {
     const x = W + 170 + i * 270 - s * 340; if (x < -200 || x > W + 200) return;
     drawBossBox(type, x - 150, 250 + Math.sin(t * 6 + i) * 8, 300, 350, 0.34, t);
   });
@@ -260,9 +260,12 @@ function filmFrontRow(k, t) {
   // the audience, with the Baron himself in the front row, clapping along
   for (let r = 0; r < 3; r++) for (let i = 0; i < 16; i++) { const x = i * 86 + (r % 2) * 43, y = 600 + r * 46 + Math.sin(t * 6 + i + r) * 3; ell(x, y, 34, 30, '#140a05', 0); }
   const bob = Math.abs(Math.sin(t * 5)) * 10;
-  drawBossBox('storm', W / 2 - 160, 420 - bob, 320, 300, 0.3, t);
-  if (Math.sin(t * 10) > 0.6) for (const sx of [-1, 1]) outlinedText(noTr('✦'), W / 2 + sx * 120, 560 - bob, 26, '#ffe066', 'center', FONT_D, 3);
-  caption('Even the Baron found a seat in the front row.', s, 90);
+  // the Baron and Papa Chill side by side, clapping along
+  const bob2 = Math.abs(Math.sin(t * 5 + 1.3)) * 10;
+  drawBossBox('storm', W / 2 - 340, 330 - bob, 320, 300, 0.3, t); // the cloud floats, so his box sits higher
+  drawBossBox('frost', W / 2 + 20, 420 - bob2, 320, 300, 0.3, t);
+  if (Math.sin(t * 10) > 0.6) for (const sx of [-1, 1]) outlinedText(noTr('✦'), W / 2 + sx * 320, 560 - bob, 26, '#ffe066', 'center', FONT_D, 3);
+  caption('Even the Baron and the Ice King found seats in the front row.', s, 90);
 }
 function filmIslands(k, t) {
   const s = (k - 28) / 6;

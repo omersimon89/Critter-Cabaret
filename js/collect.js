@@ -33,7 +33,7 @@ const ACH = {
   allCoins:   { name: 'Penny Pincher', desc: 'Find every coin on the island', chest: 'gold' },
   challenges: { name: 'Daredevil', desc: 'Complete all 3 challenges', chest: 'silver' },
   collector:  { name: 'Full House', desc: 'Collect 8 different stars', chest: 'gold' },
-  finale:     { name: 'Curtain Call', desc: 'Defeat Baron Von Drizzle', chest: 'gold' }
+  finale:     { name: 'Curtain Call', desc: 'Defeat Papa Chill, the Ice King', chest: 'gold' }
 };
 
 // ---------- save upgrade: everyone starts with Panko; old saves get chests for what they already beat ----------
@@ -69,12 +69,12 @@ function checkCollector() { if (save.roster.length >= 8) unlockAch('collector');
 // rewards for winning a boss fight
 function bossChestRewards(g, gr) {
   unlockAch('firstWin');
-  if (!save.rewarded[g.type + ':chest']) { save.rewarded[g.type + ':chest'] = true; giveChest(g.type === 'storm' || g.type === 'frost' ? 'gold' : 'silver', 'First win'); }
+  if (!save.rewarded[g.type + ':chest']) { save.rewarded[g.type + ':chest'] = true; giveChest(g.type === 'storm' || g.type === 'frost' || g.type === 'shvuta' ? 'gold' : 'silver', 'First win'); }
   else giveChest('wood', 'Victory');
   if (gr === 'S' && !save.rewarded[g.type + ':S']) { save.rewarded[g.type + ':S'] = true; giveChest('gold', 'S grade!'); }
   if (g.hits === 0) unlockAch('flawless');
   if (g.diff === 2) unlockAch('expert');
-  if (g.type === 'storm') unlockAch('finale');
+  if (g.type === 'frost') unlockAch('finale');
 }
 
 // ---------- opening a chest ----------

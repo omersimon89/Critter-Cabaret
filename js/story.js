@@ -24,12 +24,15 @@ const SCENES = {
   pre_flower: [['flower', 'Nobody, and I mean NOBODY, steals the spotlight from Dame Dandelion!'], ['hero', 'Then it is a good thing I came to win it back!']],
   post_flower: [['flower', 'Fine. You may have one petal of applause. ONE.']],
   pre_drum: [['drum', 'Hup, two, three, four! March to MY beat or get out of the parade!'], ['hero', 'I dance to my own rhythm!']],
-  post_drum: [['drum', 'You kept time better than my whole band. The Baron waits for you at Storm Peak.'], ['narr', 'Every act is back on our side. Only the storm remains!']],
+  post_drum: [['drum', 'You kept time better than my whole band. The Baron waits for you at Storm Peak.'], ['narr', 'Every act is back on our side. Next stop: Storm Peak!']],
   pre_storm: [['storm', 'So... the little star climbed all the way up my mountain.'], ['hero', 'Give back the Golden Spotlight, Drizzle!'], ['storm', 'Come and take it, if you can stand the weather!']],
+  // the twist: the Baron was only a puppet. Papa Chill, the Ice King, is the real final boss (frost.js)
   post_storm: [
-    ['storm', 'Fizzle... drizzle... I only wanted someone to watch MY show for once...'],
-    ['hero', 'Then come and join the Cabaret! There is room on stage for everyone.'],
-    ['narr', 'And so the Golden Spotlight shone again, brighter than ever before.']
+    ['storm', 'Fizzle... drizzle... Wait! Do not hurt me! I was only following orders!'],
+    ['hero', 'Orders? From who?!'],
+    ['storm', 'From Papa Chill, the Ice King! I stole the Spotlight for him, and he froze it deep inside his Ice Palace.'],
+    ['storm', 'His island hides under the snow clouds, past the north-west cliff of my mountain...'],
+    ['narr', 'With a loud CRACK, a frozen bridge stretched out from Storm Peak. The real finale was only beginning!']
   ]
 };
 // plays a scene once per save; returns true when it started (the caller waits for "then")

@@ -13,12 +13,12 @@ const WORLD_BOSSES = ORDER;
 let S = { chars: ['panda', 'turtle', 'fox'], selReady: [false, true, true], onlineChar: 'panda', menuSel: 0, mode: 'title', t: 0, sel: 0, diffSel: 1, menu: null, pauseSel: 0, deathSel: 0, results: null, loadSel: 0, fade: 1, pickType: 'gramophone', lastNode: 'workshop' };
 
 function startFight(type, diff, opts = {}) {
-  if (!opts.noStory && !opts.daily && (ACT_ORDER.includes(type) || type === 'frost') && maybeStory('pre_' + type, () => startFight(type, diff, Object.assign({}, opts, { noStory: true })))) return;
+  if (!opts.noStory && !opts.daily && (ACT_ORDER.includes(type) || type === 'frost' || (BOSSES[type] && BOSSES[type].storyAct)) && maybeStory('pre_' + type, () => startFight(type, diff, Object.assign({}, opts, { noStory: true })))) return;
   if (S.chars && S.chars[0] && (NP === 1 || NET_HOST)) save.lastStar = S.chars[0];
   const D = DIFFS[diff], spec = BOSSES[type];
   const boss = spec.make(D.rm * (opts.rm || 1));
   // every act gets about the same health, so a fight on Regular lasts roughly 1.5 to 2 minutes (later acts a little longer)
-  const isAct = ACT_ORDER.includes(type) || type === 'frost';
+  const isAct = ACT_ORDER.includes(type) || type === 'frost' || !!spec.storyAct;
   boss.maxHp = boss.hp = (isAct ? actHp(type) : BASE_HP[type]) * D.hp;
   if (typeof NET !== 'undefined' && NET.role === 'host') netReslot();
   const players = [];
@@ -114,7 +114,7 @@ function finishFight() {
   const isNew = !prev || GRADE_RANK.indexOf(gr) > GRADE_RANK.indexOf(prev);
   if (isNew) save.best[key] = gr;
   if (g.diff >= 1) save.beaten[g.type] = true;
-  const firstFinale = g.type === 'storm' && !save.cleared.storm;
+  const firstFinale = g.type === 'frost' && !save.cleared.frost; // Papa Chill is the final boss
   save.cleared[g.type] = true;
   const coins = fightReward(g, gr);
   bossChestRewards(g, gr);
@@ -529,7 +529,7 @@ function updateResults(dt) {
 function leaveResults() {
   if (S.results && S.results.pvp) { S.mode = 'online'; S.fade = 1; Music.play('title'); return; }
   const toEnding = () => startEnding(true);
-  if (S.results && S.results.ending) { if (!maybeStory('post_storm', toEnding)) toEnding(); }
+  if (S.results && S.results.ending) { if (!maybeStory('post_frost', toEnding)) toEnding(); }
   else if (!(S.results && S.results.post && maybeStory(S.results.post, goMap))) goMap();
 }
 function drawResults(t) {

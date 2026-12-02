@@ -699,7 +699,7 @@ Object.assign(NAMES, { sky: 'Mister Blue', mic: 'MC Mike', pirate: 'Captain Rico
 
 // ---------- the venues on the map (the pirate ship and the time portal stand on Jamboree Isle) ----------
 const VENUES6 = [
-  { id: 'mic', boss: 'mic', x: 1470, y: 1420, label: 'The Spotlight Club', r: 95, isl: 0, draw: (n, t) => drawClubNode(n, t) },
+  { id: 'mic', boss: 'mic', x: 1540, y: 1290, label: 'The Spotlight Club', r: 95, isl: 0, draw: (n, t) => drawClubNode(n, t) },
   { id: 'sky', boss: 'sky', x: 2330, y: 1660, label: 'Blue Sky Hill', r: 95, isl: 1, draw: (n, t) => drawSkyNode(n, t) },
   { id: 'jet', boss: 'jet', x: 1390, y: 320, label: 'The Airfield', r: 95, isl: 3, draw: (n, t) => drawAirfieldNode(n, t) }
 ];
@@ -714,12 +714,50 @@ buildWorld = function () {
     const hub = ISLANDS[n.isl].hub, cv = iceCurve(hub, { x: n.x, y: n.y + n.r * 0.6 });
     PATHS.push(cv);
     TREES = TREES.filter(tr => Math.hypot(tr.x - n.x, tr.y - n.y) > n.r + 70 && !nearCv(cv, tr.x, tr.y, 62));
-    // a dirt path from the edge of the plaza to the door
-    const pts = []; for (let k = 0; k <= 1.0001; k += 0.02) { const q = qpt(cv[0], cv[1], cv[2], k); if (((q.x - hub.x) / 88) ** 2 + ((q.y - hub.y) / 64) ** 2 > 1) pts.push(q); }
-    for (const [w, col] of [[58, INK], [48, '#c9a46a'], [30, '#dcbb80']]) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round'; g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.stroke(); }
   }
+  redrawAllPaths(g);
   SOLIDS = solids();
 };
+// The islands were added one by one, and each painted its paths over the ones before it, so crossings showed seams.
+// Once everything is built, every dirt path is painted again in one go (all outlines, then all dirt, then the plazas
+// and the stone edging), the same way the first island always did. The ice island keeps its own snowy paths.
+function redrawAllPaths(g) {
+  let list = PATHS.filter(cv => cv[0] !== ICE.hub);
+  // a door that already sits on another road needs no path of its own (two roads side by side looked like a broken one)
+  const passesNear = (cv, p, d) => { for (let k = 0.2; k <= 0.97; k += 0.01) { const q = qpt(cv[0], cv[1], cv[2], k); if (Math.hypot(q.x - p.x, q.y - p.y) < d) return true; } return false; };
+  list = list.filter(cv => !list.some(o => o !== cv && o[0] === cv[0] && passesNear(o, cv[2], 45)));
+  const plazaHubs = ISLANDS.filter(il => il !== ICE);
+  const strokeAll = (w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; for (const [a, c, b] of list) { g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(c.x, c.y, b.x, b.y); g.stroke(); } };
+  const plazas = (r, col) => { g.fillStyle = col; for (const il of plazaHubs) { g.beginPath(); g.ellipse(il.hub.x, il.hub.y, r, r * 0.72, 0, 0, TAU); g.fill(); } };
+  strokeAll(58, INK); plazas(91, INK);
+  strokeAll(48, '#c9a46a'); plazas(86, '#c9a46a');
+  strokeAll(30, '#dcbb80'); plazas(72, '#dcbb80');
+  for (const il of plazaHubs) {
+    if (il === JAM) {
+      // Jamboree Isle's festive striped plaza
+      g.save(); g.translate(il.hub.x, il.hub.y); g.scale(1, 0.72);
+      for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#c8323a' : '#f1c94a'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 56, i / 12 * TAU, (i + 1) / 12 * TAU); g.closePath(); g.fill(); }
+      g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 56, 0, TAU); g.stroke(); g.fillStyle = '#fbf7ee'; g.beginPath(); g.arc(0, 0, 14, 0, TAU); g.fill(); g.stroke();
+      g.restore(); continue;
+    }
+    for (let ring = 1; ring <= 3; ring++) { const rr = ring * 22, n = ring * 9; for (let i = 0; i < n; i++) { const a = i / n * TAU + ring; const sx = il.hub.x + Math.cos(a) * rr, sy = il.hub.y + Math.sin(a) * rr * 0.72; g.fillStyle = ring % 2 ? '#c9b08a' : '#bfa47a'; g.strokeStyle = 'rgba(27,18,9,.4)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(sx, sy, 8, 5, a, 0, TAU); g.fill(); g.stroke(); } }
+    g.save(); g.translate(il.hub.x, il.hub.y); g.scale(1, 0.72); g.fillStyle = '#c8323a'; g.strokeStyle = INK; g.lineWidth = 2;
+    g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 6 : 16; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); g.restore();
+  }
+  // stone edging along both sides, skipped where another path or a plaza takes over
+  const inPlaza = (x, y) => plazaHubs.some(il => ((x - il.hub.x) / 94) ** 2 + ((y - il.hub.y) / 68) ** 2 < 1);
+  const onOther = (x, y, self) => list.some((cv, idx) => { if (idx === self) return false; for (let k = 0; k <= 1; k += 0.02) { const q = qpt(cv[0], cv[1], cv[2], k); if ((q.x - x) ** 2 + (q.y - y) ** 2 < 27 * 27) return true; } return false; });
+  list.forEach(([a, c, b], idx) => {
+    for (let k = 0.03; k < 1; k += 0.022) {
+      const q = qpt(a, c, b, k), q2 = qpt(a, c, b, Math.min(1, k + 0.01)), ang = Math.atan2(q2.y - q.y, q2.x - q.x);
+      for (const side of [-1, 1]) {
+        const sx = q.x + Math.cos(ang + Math.PI / 2) * 20 * side, sy = q.y + Math.sin(ang + Math.PI / 2) * 20 * side;
+        if (inPlaza(sx, sy) || onOther(sx, sy, idx) || !onLand(sx, sy, 0.97)) continue;
+        g.fillStyle = '#b9a27a'; g.strokeStyle = 'rgba(27,18,9,.55)'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(sx, sy, 6, 4, ang, 0, TAU); g.fill(); g.stroke();
+      }
+    }
+  });
+}
 function drawClubNode(n, t) {
   const { x, y } = n;
   ell(x, y + 6, 120, 18, 'rgba(0,0,0,.25)', 0);

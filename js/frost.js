@@ -477,19 +477,25 @@ drawBgLive = function (type, t) {
   for (let i = 0; i < 70; i++) { const x = (i * 97 + Math.sin(t + i) * 30 + t * 20) % W, y = (i * 61 + t * 70) % FLOOR; ctx.beginPath(); ctx.arc(x, y, 1.5 + (i % 3), 0, TAU); ctx.fill(); }
   ctx.restore();
 };
-BOSSES.frost = { make: bossFrost, act: 'Secret Act', venue: 'The Ice Palace', par: 185, quote: "Chill out, kid... it's only absolute zero!", music: 'frost', color: '#5aa0d0' };
+BOSSES.frost = { make: bossFrost, act: 'Grand Finale', venue: 'The Ice Palace', par: 185, quote: "Chill out, kid... it's only absolute zero!", music: 'frost', color: '#5aa0d0' };
 BASE_HP.frost = 3800;
 SONGS.frost = { bpm: 160, root: 54, style: 'stride', lead: 'triangle', seed: 1212, dens: 0.78, drums: true,
   prog: [[0, 'min7'], [5, 'min7'], [10, 'dom7'], [3, 'maj7'], [8, 'maj7'], [2, 'min7'], [7, 'dom7'], [7, 'dom7']] };
 Object.assign(SCENES, {
+  // the grand finale: Papa Chill sent the Baron to steal the Golden Spotlight
   pre_frost: [
-    ['frost', 'Well, well... a warm-blooded visitor in MY palace? How refreshing.'],
-    ['hero', 'So YOU are the one keeping this island frozen!'],
-    ['frost', 'Chill out, kid. Nobody beats Papa Chill at his own bar. Nobody!']
+    ['frost', 'Well, well... the little star who blew away my Baron. How refreshing.'],
+    ['hero', 'Papa Chill! Give back the Golden Spotlight!'],
+    ['frost', 'Its warm glow kept melting my palace, kid. So I sent the Baron to fetch it... and put it on ice!'],
+    ['frost', 'Chill out. Nobody beats Papa Chill at his own bar. Nobody!']
   ],
   post_frost: [
-    ['frost', 'Brr-avo... You melted my icy old heart. Fine, the drinks are on the house.'],
-    ['narr', 'And from that day on, the coolest seat at the Critter Cabaret belonged to the Ice King.']
+    ['frost', 'Brr-avo... You melted my icy old heart. Take your Spotlight, kid.'],
+    ['hero', 'Come to the Cabaret, both of you! There is room on stage for everyone.'],
+    ['narr', 'And so the Golden Spotlight shone again, brighter than ever before.']
   ]
 });
+// once the Baron is beaten, the map points the way to the Ice Palace
+const _nextActF = nextAct;
+nextAct = function () { const n = _nextActF(); return n || (islandOpen(ICE_I) && !save.cleared.frost ? 'frost' : n); };
 buildWorld();

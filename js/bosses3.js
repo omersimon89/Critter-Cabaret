@@ -170,7 +170,7 @@ function drawBgLive3(type, t) {
   if (Math.sin(t * 0.9) > 0.995) { ctx.fillStyle = 'rgba(255,255,240,.25)'; ctx.fillRect(0, 0, W, FLOOR); }
   ctx.restore();
 }
-BOSSES.storm = { make: bossStorm, act: 'Finale', venue: 'Storm Peak', par: 190, quote: 'This whole show is about to be... RAINED OUT!', music: 'storm', color: '#4a5168' };
+BOSSES.storm = { make: bossStorm, act: 'Semi-Final', venue: 'Storm Peak', par: 190, quote: 'This whole show is about to be... RAINED OUT!', music: 'storm', color: '#4a5168' };
 SONGS.storm = { bpm: 184, root: 50, style: 'march', lead: 'sawtooth', seed: 999, dens: 0.82, drums: true,
   prog: [[0, 'min7'], [0, 'min6'], [3, 'maj7'], [10, 'dom7'], [8, 'maj7'], [7, 'dom7'], [1, 'dom7'], [7, 'dom7']] };
 SONGS.ending = { bpm: 120, root: 60, style: 'stride', lead: 'triangle', seed: 7, dens: 0.6,
