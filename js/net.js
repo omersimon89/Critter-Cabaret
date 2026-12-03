@@ -24,6 +24,97 @@ function loadPeer(cb, i = 0) {
   document.head.appendChild(s);
 }
 const PEER_RETRY = ['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id'];
+
+// ---------- the second way in: rooms through the game's own Firebase (used first; PeerJS is the backup) ----------
+// The host writes rooms/{CODE}; each guest adds rooms/{CODE}/joins/{id} with its WebRTC offer and the host writes back an answer.
+// After that the players talk directly, exactly like with PeerJS. Needs the "rooms" part of firestore.rules.
+const RTC_ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: 'turn:eu-0.turn.peerjs.com:3478', username: 'peerjs', credential: 'peerjsp' }, { urls: 'turn:us-0.turn.peerjs.com:3478', username: 'peerjs', credential: 'peerjsp' }] };
+const ROOM_LIFE = 6 * 3600e3;
+class NetEmitter { constructor() { this._h = {}; } on(e, f) { (this._h[e] = this._h[e] || []).push(f); return this; } emit(e, ...a) { for (const f of this._h[e] || []) { try { f(...a); } catch (err) { console.error(err); } } } }
+function waitIce(pc, ms = 4000) {
+  return new Promise(r => {
+    if (pc.iceGatheringState === 'complete') return r();
+    const t = setTimeout(r, ms);
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } });
+  });
+}
+class FireConn extends NetEmitter {
+  constructor(pc, dc) {
+    super(); this.pc = pc; this.open = false; this.closed = false;
+    if (dc) this._bind(dc); else pc.ondatachannel = e => this._bind(e.channel);
+    pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) this.close(); };
+  }
+  _bind(dc) {
+    this.dc = dc;
+    dc.onopen = () => { this.open = true; this.emit('open'); };
+    dc.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch (e) { return; } this.emit('data', d); };
+    dc.onclose = () => this.close();
+  }
+  send(d) { if (this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify(d)); }
+  close() { if (this.closed) return; this.closed = true; try { this.dc && this.dc.close(); } catch (e) {} try { this.pc.close(); } catch (e) {} this.emit('close'); }
+}
+const fireErr = e => ({ type: e && e.code === 'permission-denied' ? 'no-rules' : 'network' });
+class FireHost extends NetEmitter {
+  constructor(code) {
+    super(); this.open = false; this.destroyed = false; this.conns = [];
+    this.ref = cloud.db.collection('rooms').doc(code);
+    this.ref.get().then(d => {
+      if (d.exists && Date.now() - (d.data().t || 0) < ROOM_LIFE) throw { code: 'taken' };
+      return this.ref.set({ t: Date.now(), v: 1 });
+    }).then(() => {
+      if (this.destroyed) return;
+      this.open = true; this.emit('open');
+      this.unsub = this.ref.collection('joins').onSnapshot(qs => qs.docChanges().forEach(ch => { if (ch.type === 'added') this._answer(ch.doc); }), () => {});
+    }).catch(e => { if (!this.destroyed) this.emit('error', e && e.code === 'taken' ? { type: 'unavailable-id' } : fireErr(e)); });
+  }
+  async _answer(doc) {
+    const data = doc.data();
+    if (this.destroyed || !data.offer || data.answer || Date.now() - (data.t || 0) > 120e3) return;
+    const pc = new RTCPeerConnection(RTC_ICE), conn = new FireConn(pc);
+    this.conns.push(conn);
+    conn.on('open', () => doc.ref.delete().catch(() => {}));
+    try {
+      await pc.setRemoteDescription({ type: 'offer', sdp: data.offer });
+      await pc.setLocalDescription(await pc.createAnswer());
+      await waitIce(pc);
+      if (this.destroyed) return conn.close();
+      this.emit('connection', conn);
+      await doc.ref.update({ answer: pc.localDescription.sdp });
+    } catch (e) { conn.close(); }
+  }
+  reconnect() {}
+  destroy() {
+    if (this.destroyed) return; this.destroyed = true;
+    if (this.unsub) this.unsub();
+    this.conns.forEach(c => c.close());
+    if (this.open) this.ref.delete().catch(() => {});
+  }
+}
+class FireGuest extends NetEmitter {
+  constructor(code) { super(); this.open = true; this.destroyed = false; this.ref = cloud.db.collection('rooms').doc(code); }
+  connect() {
+    const pc = new RTCPeerConnection(RTC_ICE), dc = pc.createDataChannel('game', { ordered: true }), conn = new FireConn(pc, dc);
+    this.conn = conn;
+    (async () => {
+      await pc.setLocalDescription(await pc.createOffer());
+      await waitIce(pc);
+      if (this.destroyed) return;
+      this.jref = await this.ref.collection('joins').add({ offer: pc.localDescription.sdp, t: Date.now() });
+      if (this.destroyed) { this.jref.delete().catch(() => {}); return; }
+      this.unsub = this.jref.onSnapshot(d => { const a = d.exists && d.data().answer; if (a && !pc.remoteDescription) pc.setRemoteDescription({ type: 'answer', sdp: a }).catch(() => conn.close()); }, () => {});
+      setTimeout(() => { if (!conn.open && !conn.closed && !this.destroyed) this.emit('error', { type: 'timeout' }); }, 20000);
+    })().catch(e => { if (!this.destroyed) this.emit('error', fireErr(e)); });
+    return conn;
+  }
+  destroy() {
+    if (this.destroyed) return; this.destroyed = true;
+    if (this.unsub) this.unsub();
+    if (this.conn) this.conn.close();
+    if (this.jref && !(this.conn && this.conn.open)) this.jref.delete().catch(() => {});
+  }
+}
+const fireReady = () => typeof cloud !== 'undefined' && cloud.ready && cloud.db && typeof RTCPeerConnection !== 'undefined';
 const newRoomCode = () => Array.from({ length: 4 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
 function netReset() {
   for (const g of NET.guests) { try { g.conn.close(); } catch (e) {} }
@@ -48,6 +139,14 @@ function hostGame() {
   NET.code = newRoomCode();
   NET.status = 'Opening a room...';
   NP = 1;
+  NET.useFire = fireReady();
+  if (NET.useFire) openRoom(1); else loadPeer(() => openRoom(1));
+}
+// the Firebase way did not work (rules not published yet, or blocked): open the room through PeerJS instead
+function hostViaPeer() {
+  if (NET.role !== 'host') return;
+  try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
+  NET.peer = null; NET.useFire = false; NET.code = newRoomCode(); NET.status = 'Opening a room...';
   loadPeer(() => openRoom(1));
 }
 // opening a room tries up to 4 times (a busy server or a taken code just gets a fresh try)
@@ -55,9 +154,10 @@ function openRoom(attempt) {
   if (NET.role !== 'host') return;
   {
     try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
-    const peer = new Peer(codeToId(NET.code)); NET.peer = peer;
+    const peer = NET.useFire ? new FireHost(NET.code) : new Peer(codeToId(NET.code)); NET.peer = peer;
     const retry = why => {
       if (NET.peer !== peer || peer.open) return;
+      if (NET.useFire && why !== 'unavailable-id') return hostViaPeer();
       try { peer.destroy(); } catch (e) {}
       if (attempt >= 4) { NET.status = 'Could not reach the online server (' + why + '). Check the internet, or try another Wi-Fi or mobile data.'; return; }
       NET.code = newRoomCode(); NET.status = 'Trying again... (' + (attempt + 1) + ' / 4)';
@@ -96,6 +196,7 @@ function openRoom(attempt) {
       conn.on('error', left);
     });
     peer.on('error', e => {
+      if (NET.useFire && !opened && e.type !== 'unavailable-id') { clearTimeout(timer); if (NET.peer === peer) hostViaPeer(); return; }
       if (!opened && PEER_RETRY.includes(e.type)) { clearTimeout(timer); retry(e.type); return; }
       if (opened && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) return; // handled by reconnect
       NET.status = 'Connection problem: ' + e.type;
@@ -106,18 +207,44 @@ function joinGame(code, attempt = 1) {
   netReset();
   NET.role = 'guest'; NET.code = code;
   NET.status = attempt > 1 ? 'Trying again... (' + attempt + ' / 3)' : 'Looking for room ' + code + '...';
+  // first look for the room in Firebase; if it is not there (or Firebase can't be reached) try PeerJS
+  if (attempt === 1 && fireReady()) {
+    const ref = cloud.db.collection('rooms').doc(code);
+    let done = false;
+    const viaPeer = () => { if (done) return; done = true; if (NET.role === 'guest' && NET.code === code && !NET.peer) joinViaPeer(code, attempt); };
+    setTimeout(viaPeer, 6000);
+    ref.get().then(d => {
+      if (done) return;
+      if (d.exists && Date.now() - (d.data().t || 0) < ROOM_LIFE) { done = true; if (NET.role === 'guest' && NET.code === code) joinViaFire(code); }
+      else viaPeer();
+    }).catch(viaPeer);
+    return;
+  }
+  joinViaPeer(code, attempt);
+}
+function guestConn(conn, code) {
+  NET.conn = conn;
+  conn.on('open', () => { NET.connected = true; conn.send({ t: 'hello', char: S.onlineChar, level: levelOf(S.onlineChar) }); NET.status = 'Connected!'; S.mode = 'netguest'; S.fade = 1; });
+  conn.on('data', d => { if (d.t === 's') NET.snap = d; else if (d.t === 'full') { netReset(); S.mode = 'online'; NET.status = 'That room is full (3 players max).'; } });
+  const lost = () => { if (NET.role !== 'guest') return; const was = NET.connected; netReset(); S.mode = 'online'; S.onlineSel = 3; NET.status = was ? 'The host closed the game.' : 'Could not connect to room ' + code + '. Try again.'; };
+  conn.on('close', lost);
+  conn.on('error', lost);
+}
+function joinViaFire(code) {
+  const peer = new FireGuest(code); NET.peer = peer;
+  peer.on('error', e => {
+    if (NET.peer !== peer) return;
+    NET.status = e.type === 'timeout' ? 'Could not connect to room ' + code + '. Try again, or try another Wi-Fi or mobile data.' : 'Could not reach the online server (' + e.type + '). Check the internet, or try another Wi-Fi or mobile data.';
+    const st = NET.status; netReset(); NET.status = st;
+  });
+  guestConn(peer.connect(), code);
+}
+function joinViaPeer(code, attempt) {
   loadPeer(() => {
     const peer = new Peer(); NET.peer = peer;
     // the online server did not answer: try again a couple of times before giving up
     peer.on('error', e => { if (!peer.open && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type) && attempt < 3) setTimeout(() => { if (NET.peer === peer) joinGame(code, attempt + 1); }, 1200); });
-    peer.on('open', () => {
-      const conn = peer.connect(codeToId(code), { reliable: true }); NET.conn = conn;
-      conn.on('open', () => { NET.connected = true; conn.send({ t: 'hello', char: S.onlineChar, level: levelOf(S.onlineChar) }); NET.status = 'Connected!'; S.mode = 'netguest'; S.fade = 1; });
-      conn.on('data', d => { if (d.t === 's') NET.snap = d; else if (d.t === 'full') { netReset(); S.mode = 'online'; NET.status = 'That room is full (3 players max).'; } });
-      const lost = () => { if (NET.role !== 'guest') return; netReset(); S.mode = 'online'; S.onlineSel = 3; NET.status = 'The host closed the game.'; };
-      conn.on('close', lost);
-      conn.on('error', lost);
-    });
+    peer.on('open', () => guestConn(peer.connect(codeToId(code), { reliable: true }), code));
     peer.on('error', e => {
       if (!peer.open && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type) && attempt < 3) return; // retrying (above)
       NET.status = e.type === 'peer-unavailable' ? 'No open room with code ' + code + '.' : e.type === 'network' ? 'Could not reach the online server (network). Check the internet, or try another Wi-Fi or mobile data.' : 'Connection problem: ' + e.type; NET.role = null;

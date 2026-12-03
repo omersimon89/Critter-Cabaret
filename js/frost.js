@@ -194,6 +194,20 @@ function drawIcePalace(n, t) {
 // =================================================================
 const PC = { x: 640, headY: 165, counterY: 352 };
 function drawSnowballHz(o) { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.t * 5); ell(0, 0, o.r, o.r, o.pink ? PINK : '#fbfdff', 3.5); ctx.globalAlpha = 0.25; ell(o.r * 0.25, o.r * 0.3, o.r * 0.7, o.r * 0.55, o.pink ? '#a0306a' : '#7fb3d4', 0); ctx.globalAlpha = 1; shine(-o.r * 0.35, -o.r * 0.35, o.r * 0.25, o.r * 0.15, 0.7); ctx.restore(); }
+function drawIceSpikeHz(o) {
+  ctx.save();
+  const cx = o.x + o.w / 2;
+  if (o.harmless) {
+    // a crack and a glint on the floor first
+    ctx.globalAlpha = 0.45 + Math.sin(o.t * 40) * 0.25; ell(cx, FLOOR + 2, o.w * 0.6, 9, '#bfe8ff', 0);
+    ctx.globalAlpha = 1; ctx.strokeStyle = '#7fb3d4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - 24, FLOOR - 2); ctx.lineTo(cx - 6, FLOOR - 8); ctx.lineTo(cx + 8, FLOOR - 1); ctx.lineTo(cx + 26, FLOOR - 7); ctx.stroke();
+  } else {
+    const k = Math.min(1, (o.t - 0.8 / (game && game.boss ? game.boss.rm : 1)) * 9), top = FLOOR - o.h * Math.max(0.2, k);
+    for (const [dx, s] of [[-20, 0.7], [20, 0.75], [0, 1]]) shape(() => { ctx.moveTo(cx + dx - 18 * s, FLOOR); ctx.lineTo(cx + dx, FLOOR - (FLOOR - top) * s); ctx.lineTo(cx + dx + 18 * s, FLOOR); ctx.closePath(); }, '#d8f0fc', 3.5);
+    shine(cx - 4, top + 30, 4, 18, 0.6, 0);
+  }
+  ctx.restore();
+}
 function drawIcicleHz(o) {
   ctx.save();
   const cx = o.x + o.w / 2;
@@ -300,8 +314,39 @@ function bossFrost(rm) {
       sfx.shatter();
     });
   };
+  // G) ice spikes burst out of the floor one after another; one spot stays safe
+  const spikes = () => {
+    const n = 8, gap = rint(1, n - 2), dir = Math.random() < 0.5 ? 1 : -1;
+    for (let j = 0; j < n; j++) {
+      const i = dir > 0 ? j : n - 1 - j;
+      if (i === gap) continue;
+      later(b, j * 0.11 / rm, () => addHz({ kind: 'icespike', drw: drawIceSpikeHz, shape: 'rect', x: 40 + i * 155, y: FLOOR - 130, w: 70, h: 130, harmless: true, noMove: true, keep: true,
+        upd(o) { const at = 0.8 / rm; if (o.harmless && o.t > at) { o.harmless = false; sfx.shatter(); game.shake = Math.max(game.shake, 5); } if (o.t > at + 0.55) o.dead = true; } }));
+    }
+    sfx.steam();
+  };
+  // H) a giant rolling snowball that chases you: shoot it apart or keep running
+  const globe = () => {
+    const from = b.x + (Math.random() < 0.5 ? -260 : 260);
+    addHz({ kind: 'bigsnow', drw: drawSnowballHz, x: from, y: FLOOR - 46, vx: 0, vy: 0, r: 46, shootHp: 22, keep: true,
+      onKill(o) { puff(o.x, o.y, 14, '#fbfdff', 26); sfx.shatter(); },
+      upd(o, dt) { const p = targetP(); o.vx += clamp(p.x - o.x, -1, 1) * 520 * rm * dt; o.vx = clamp(o.vx, -330 * rm, 330 * rm); if (o.t > 6.5) { o.dead = true; puff(o.x, o.y, 10, '#fbfdff', 20); } } });
+    sfx.thud();
+  };
+  // the last stretch: ABSOLUTE ZERO. Everything comes faster and in pairs
+  const ZERO_AT = 0.15;
   b.attack = () => {
     const c = b.cycle, p = targetP();
+    if (b.zero) {
+      const k = c % 4;
+      if (k === 1) { blizzard(2); later(b, 1.4 / rm, spikes); b.next = 3.0 / rm; }
+      else if (k === 2) { globe(); glasses(2); b.next = 2.8 / rm; }
+      else if (k === 3) { slam(); later(b, 0.9, () => snowballs(3)); later(b, 1.6, () => icicles([targetP().x, rnd(60, W - 60), rnd(60, W - 60), rnd(60, W - 60)])); b.next = 3.0 / rm; }
+      else { spikes(); later(b, 1.2 / rm, () => blizzard(1)); b.next = 2.7 / rm; }
+      return;
+    }
+    if (b.phase === 2 && c % 4 === 3) { spikes(); b.next = 2.8 / rm; return; }
+    if (b.phase === 3 && c % 4 === 3) { globe(); later(b, 1.0, spikes); b.next = 3.4 / rm; return; }
     if (b.phase === 1) {
       if (c % 2) { snowballs(3); b.next = 2.4 / rm; } else { icicles([p.x, rnd(60, W - 60), rnd(60, W - 60), rnd(60, W - 60)]); b.next = 2.6 / rm; }
     } else if (b.phase === 2) {
@@ -318,6 +363,11 @@ function bossFrost(rm) {
   };
   b.onPhase = n => { b.angry = n === 3 ? 1 : 0.4; puff(b.x, PC.headY, 12, '#e8f7ff', 26); };
   b.upd = dt => {
+    if (b.alive && b.phase === 3 && !b.zero && game && game.diff > 0 && b.hp / b.maxHp <= ZERO_AT) {
+      b.zero = true; b.timers = []; b.trans = 2; b.next = 0.4; b.cycle = 0; b.angry = 1;
+      game.shake = 18; game.flashT = 0.3; sfx.announce(); toast('ABSOLUTE ZERO!');
+      puff(b.x, PC.headY, 20, '#e8f7ff', 34);
+    }
     b.liftL = Math.max(0, b.liftL - dt * 3); b.liftR = Math.max(0, b.liftR - dt * 3);
     b.glint = Math.max(0, b.glint - dt); b.slam = Math.max(0, b.slam - dt); b.blow = Math.max(0, b.blow - dt);
     const p = game ? lookP() : null; if (p) b.lean += (clamp((p.x - b.x) * 0.05, -26, 26) - b.lean) * Math.min(1, dt * 2);

@@ -391,6 +391,28 @@ function drawBusHz(o) {
 function drawPizzaHz(o, t) { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(t * 6 + o.ph); shape(() => { ctx.moveTo(0, -o.r); ctx.lineTo(o.r * 0.8, o.r * 0.7); ctx.quadraticCurveTo(0, o.r * 0.95, -o.r * 0.8, o.r * 0.7); ctx.closePath(); }, o.pink ? PINK : '#f1c94a', 3.5); for (const [x, y] of [[0, 0], [-8, 10], [9, 12]]) ell(x, y, 5, 5, '#c8323a', 1.5); ctx.restore(); }
 function drawColumnHz(o) { ctx.save(); if (o.harmless) { ctx.globalAlpha = 0.3 + Math.sin(o.t * 30) * 0.2; ctx.fillStyle = '#fff1a8'; ctx.fillRect(o.x, 0, o.w, 20); ctx.restore(); return; } rrect(o.x, o.y, o.w, o.h, 6, '#efe6d0', 4); ctx.strokeStyle = 'rgba(27,18,9,.3)'; ctx.lineWidth = 2; for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(o.x + k * o.w / 4, o.y + 10); ctx.lineTo(o.x + k * o.w / 4, o.y + o.h - 10); ctx.stroke(); } rrect(o.x - 8, o.y + o.h - 16, o.w + 16, 16, 4, '#efe6d0', 3.5); ctx.restore(); }
 function drawShieldHz(o, t) { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(t * 4); ell(0, 0, o.r, o.r, o.pink ? PINK : '#c8323a', 4); ell(0, 0, o.r * 0.6, o.r * 0.6, '#d9ad45', 3); ell(0, 0, o.r * 0.22, o.r * 0.22, '#d9ad45', 2); ctx.restore(); }
+function drawSuitcaseHz(o, t) {
+  ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(Math.sin(t * 6 + o.ph) * 0.5);
+  rrect(-20, -14, 40, 28, 5, o.pink ? PINK : '#a0552d', 3);
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-8, -14); ctx.lineTo(-8, -20); ctx.lineTo(8, -20); ctx.lineTo(8, -14); ctx.stroke();
+  if (!o.pink) { ctx.fillStyle = '#f1c94a'; ctx.fillRect(-20, -3, 40, 6); }
+  ctx.restore();
+}
+function drawRivalHz(o, t) {
+  ctx.save();
+  if (o.harmless) { ctx.globalAlpha = 0.18 + Math.sin(o.t * 30) * 0.1; ctx.fillStyle = '#c8323a'; ctx.fillRect(0, o.y, W, o.h); ctx.restore(); return; }
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+  ctx.translate(cx, cy);
+  shape(() => { ctx.moveTo(-100, -6); ctx.lineTo(-120, -34); ctx.lineTo(-96, -34); ctx.lineTo(-70, -8); ctx.closePath(); }, '#3b3a3d', 3);
+  ell(0, 0, 110, 22, '#5a5a66', 4);
+  shape(() => { ctx.moveTo(-20, 4); ctx.lineTo(30, 34); ctx.lineTo(48, 34); ctx.lineTo(24, 4); ctx.closePath(); }, '#3b3a3d', 3);
+  ell(104, 0, 10, 16, INK, 0);
+  ctx.save(); ctx.translate(112, 0); ctx.rotate(t * 40); rrect(-3, -24, 6, 48, 3, '#e9dcc0', 1.5); ctx.restore();
+  ell(34, -8, 12, 9, '#bfe8ff', 2.5);
+  // goggles and a grin on the nose: the Baron's cousin
+  ell(70, -4, 9, 9, '#fffaf0', 2.5); ell(72, -4, 4, 4, INK, 0);
+  ctx.restore();
+}
 function bossJet(rm) {
   const b = baseBoss({ type: 'jet', name: 'Captain Jet Lag', x: 1040, y: 330, rm, hy: 330, city: 0, cityT: 0, cN: 0 });
   b.hurt = () => [{ x: b.x, y: b.y, r: 115 }, { x: b.x - 150, y: b.y - 10, r: 70 }];
@@ -401,8 +423,22 @@ function bossJet(rm) {
   const paras = n => { for (let i = 0; i < n; i++) later(b, i * 0.45, () => addHz({ kind: 'para', drw: drawParaHz, x: rnd(200, W - 200), y: -60, vx: 0, vy: 0, r: 24, shootHp: 6, keep: true, ph: rnd(0, 6), upd(o, dt) { const p = targetP(); o.vy = 90 * rm; o.vx = clamp((p.x - o.x) * 0.5, -120, 120) + Math.sin(o.t * 2 + o.ph) * 50; if (o.y > H + 40) o.dead = true; } })); };
   const columns = () => { const n = 7, gap = rint(1, n - 2); for (let i = 0; i < n; i++) { if (i === gap) continue; const w = 110, x = 40 + i * 150; addHz({ kind: 'column', drw: drawColumnHz, shape: 'rect', x, y: -260, w, h: 240, harmless: true, noMove: true, keep: true, upd(o, dt) { if (o.t > 0.8 / rm) { o.harmless = false; o.y += 900 * rm * dt; if (o.y > H + 40) o.dead = true; } } }); } sfx.thud(); };
   const shields = n => { for (let i = 0; i < n; i++) later(b, i * 0.5, () => addHz({ kind: 'gshield', drw: drawShieldHz, x: b.x - 160, y: b.y, vx: -rnd(320, 420) * rm, vy: (i % 2 ? 1 : -1) * rnd(220, 320), r: 28, keep: true, pink: i === n - 1, upd(o) { if (o.y < 60 || o.y > FLOOR + 40) o.vy = -o.vy; if (o.x < -60) o.dead = true; } })); };
+  // a ring of suitcases bursts out of the cargo hold, with one gap to fly through
+  const luggage = (n = 14) => { const gap = rint(0, n - 1), a0 = rnd(0, TAU); for (let i = 0; i < n; i++) { if (i === gap || i === (gap + 1) % n) continue; const a = a0 + i / n * TAU; addHz({ kind: 'bag', drw: drawSuitcaseHz, x: b.x - 60, y: b.y, vx: Math.cos(a) * 330 * rm, vy: Math.sin(a) * 330 * rm, r: 20, ph: rnd(0, 6), pink: i === (gap + n / 2) % n }); } sfx.boom(); game.shake = 6; };
+  // a rival plane screams across the row you are flying in (a red stripe warns first)
+  const rival = () => { const p = targetP(), y = clamp(p.y - 60, 80, FLOOR - 80); addHz({ kind: 'rival', drw: drawRivalHz, shape: 'rect', x: -260, y, w: 220, h: 70, harmless: true, noMove: true, keep: true, upd(o, dt) { if (o.t > 0.9 / rm) { if (o.harmless) { o.harmless = false; sfx.dash(); } o.x += 1250 * rm * dt; if (o.x > W + 40) o.dead = true; } } }); };
   b.attack = () => {
     const c = b.cycle; b.hy = rnd(200, 460);
+    // the last stretch: TURBULENCE. All three cities at once
+    if (b.turb) {
+      const k = c % 4;
+      if (k === 1) { luggage(16); later(b, 1.0 / rm, rival); b.next = 2.6 / rm; }
+      else if (k === 2) { columns(); later(b, 0.9, bus); b.next = 2.8 / rm; }
+      else if (k === 3) { croissants(); later(b, 0.6, () => shields(2)); later(b, 1.3, rival); b.next = 2.8 / rm; }
+      else { rival(); later(b, 0.5 / rm, rival); later(b, 1.2, () => fling('pizza', drawPizzaHz, 7, 500, 0.17, 22)); b.next = 2.8 / rm; }
+      return;
+    }
+    if (c % 4 === 3) { if (b.phase === 1) { luggage(12); } else if (b.phase === 2) { rival(); later(b, 0.9, () => luggage(14)); } else { luggage(14); later(b, 0.8 / rm, rival); later(b, 1.5 / rm, rival); } b.next = 2.8 / rm; return; }
     if (b.phase === 1) { // Paris
       const k = c % 3;
       if (k === 1) croissants(); else if (k === 2) fling('baguette', drawBaguetteHz, 3, 520, 0.22, 26); else { fling('baguette', drawBaguetteHz, 5, 460, 0.18, 26); later(b, 0.8, croissants); }
@@ -419,6 +455,11 @@ function bossJet(rm) {
   };
   b.onPhase = n => { b.city = n - 1; b.cityT = 0; toast('Next stop: ' + CITIES[n - 1].toUpperCase() + '!'); sfx.announce(); };
   b.upd = dt => {
+    if (b.alive && b.phase === 3 && !b.turb && game && game.diff > 0 && b.hp / b.maxHp <= 0.15) {
+      b.turb = true; b.timers = []; b.trans = 2; b.next = 0.4; b.cycle = 0;
+      game.shake = 18; sfx.announce(); toast('TURBULENCE! Hold on tight!');
+    }
+    if (b.turb && game) game.shake = Math.max(game.shake, 2.5);
     b.cityT += dt;
     if (b.alive) { b.y += (b.hy + Math.sin(b.t * 1.5) * 30 - b.y) * Math.min(1, dt * 1.2); b.x = 1040 + Math.sin(b.t * 0.7) * 40; }
     else { b.y += 160 * dt; b.x += 60 * dt; }

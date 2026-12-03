@@ -69,7 +69,7 @@ function checkCollector() { if (save.roster.length >= 8) unlockAch('collector');
 // rewards for winning a boss fight
 function bossChestRewards(g, gr) {
   unlockAch('firstWin');
-  if (!save.rewarded[g.type + ':chest']) { save.rewarded[g.type + ':chest'] = true; giveChest(g.type === 'storm' || g.type === 'frost' || g.type === 'shvuta' ? 'gold' : 'silver', 'First win'); }
+  if (!save.rewarded[g.type + ':chest']) { save.rewarded[g.type + ':chest'] = true; giveChest(g.type === 'storm' || g.type === 'frost' || g.type === 'shvuta' || g.type === 'gimel' ? 'gold' : 'silver', 'First win'); }
   else giveChest('wood', 'Victory');
   if (gr === 'S' && !save.rewarded[g.type + ':S']) { save.rewarded[g.type + ':S'] = true; giveChest('gold', 'S grade!'); }
   if (g.hits === 0) unlockAch('flawless');

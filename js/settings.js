@@ -58,7 +58,7 @@ applySettings();
 // ---------- installing the game as an app (phone home screen, or a window on the computer) ----------
 let installPrompt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
-addEventListener('appinstalled', () => { installPrompt = null; toast('Installed! Open Critter Cabaret from your home screen'); });
+addEventListener('appinstalled', () => { installPrompt = null; toast('Installed! Open The Great Zoo from your home screen'); });
 const appInstalled = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement));
 function installApp() {
   sfx.ok();

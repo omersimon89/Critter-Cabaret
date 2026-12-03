@@ -146,7 +146,7 @@ function startEnding(full) {
 }
 function buildCredits() {
   const L = [], add = (kind, a) => L.push({ kind, a });
-  add('title', 'CRITTER CABARET'); add('gap');
+  add('title', 'THE GREAT ZOO'); add('gap');
   add('head', 'Created by'); add('line', noTr('omersimon89')); add('gap');
   add('head', 'Built with'); add('line', noTr('Claude (Anthropic)')); add('gap');
   add('head', 'Starring'); for (const c of CHAR_ORDER) add('star', c); add('gap');

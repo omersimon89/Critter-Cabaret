@@ -7,6 +7,25 @@ const DIFFS = [
 ];
 const BASE_HP = { gramophone: 2000, clock: 2400, kettle: 2800, cake: 2600, magic: 3000, train: 3100, flower: 3200, drum: 3400, storm: 3600 };
 const BOSS_HP_SCALE = 2.4;
+// how tough each boss is for where it stands on the map: the first island is gentle, the last ones are tough.
+// rm = how fast the attacks come and fly (also how long the warnings last), hp = how much health, so how long the fight takes.
+const BOSS_TIER = {
+  // Curtain Call Isle (the first island)
+  gramophone: { rm: 0.78, hp: 0.82 }, clock: { rm: 0.82, hp: 0.86 }, kettle: { rm: 0.85, hp: 0.88 },
+  // Sugarplum Isle
+  cake: { rm: 0.9, hp: 0.92 }, magic: { rm: 0.93, hp: 0.95 }, train: { rm: 0.96, hp: 0.97 }, sky: { rm: 0.98, hp: 0.92 },
+  // Bloom Isle
+  flower: { rm: 1.0, hp: 1.0 }, drum: { rm: 1.03, hp: 1.03 },
+  // Jamboree Isle
+  scale: { rm: 1.04, hp: 1.03 }, doll: { rm: 1.06, hp: 1.05 }, magnet: { rm: 1.08, hp: 1.07 }, pirate: { rm: 1.1, hp: 1.1 }, ai: { rm: 1.12, hp: 1.12 },
+  // Storm Peak and the finale
+  storm: { rm: 1.14, hp: 1.2 }, jet: { rm: 1.16, hp: 1.3 }, frost: { rm: 1.2, hp: 1.4 },
+  // the secret boss is the toughest of all
+  shvuta: { rm: 1.22, hp: 1.4 }
+};
+const tierOf = type => BOSS_TIER[type] || { rm: 1, hp: 1 };
+// the time to beat for an S grade grows with the boss's health
+const parOf = type => Math.round(BOSSES[type].par * (BOSSES[type].par >= 900 ? 1 : tierOf(type).hp));
 const actHp = type => 2600 + (BASE_HP[type] - 2000) * 0.4;
 const ORDER = ['gramophone', 'clock', 'kettle', 'cake', 'magic', 'train', 'flower', 'drum', 'storm'];
 const WORLD_BOSSES = ORDER;
@@ -16,10 +35,11 @@ function startFight(type, diff, opts = {}) {
   if (!opts.noStory && !opts.daily && (ACT_ORDER.includes(type) || type === 'frost' || (BOSSES[type] && BOSSES[type].storyAct)) && maybeStory('pre_' + type, () => startFight(type, diff, Object.assign({}, opts, { noStory: true })))) return;
   if (S.chars && S.chars[0] && (NP === 1 || NET_HOST)) save.lastStar = S.chars[0];
   const D = DIFFS[diff], spec = BOSSES[type];
-  const boss = spec.make(D.rm * (opts.rm || 1));
+  const TIER = tierOf(type);
+  const boss = spec.make(D.rm * (opts.rm || 1) * TIER.rm);
   // every act gets about the same health, so a fight on Regular lasts roughly 1.5 to 2 minutes (later acts a little longer)
   const isAct = ACT_ORDER.includes(type) || type === 'frost' || !!spec.storyAct;
-  boss.maxHp = boss.hp = (isAct ? actHp(type) : BASE_HP[type]) * D.hp;
+  boss.maxHp = boss.hp = (isAct ? actHp(type) : BASE_HP[type]) * D.hp * TIER.hp;
   if (typeof NET !== 'undefined' && NET.role === 'host') netReslot();
   const players = [];
   for (let i = 0; i < NP; i++) { const pl = makePlayer(i, S.chars[i] || 'panda', 200 + i * 120, S.levels && S.levels[i]); pl.attack = (S.attack && S.attack[i]) || 0; applyTalents(pl); players.push(pl); }
@@ -44,7 +64,7 @@ function knockout() {
 }
 function grade(g) {
   if (BOSSES[g.type] && BOSSES[g.type].gradeFn) return BOSSES[g.type].gradeFn(g); // the rap battle is graded on accuracy
-  const par = BOSSES[g.type].par * (g.diff === 2 ? 1.1 : 1);
+  const par = parOf(g.type) * (g.diff === 2 ? 1.1 : 1);
   let pts = 0;
   pts += Math.max(...g.players.map(p => p.hp));         // 0..3
   pts += Math.min(g.parries, 3);                        // 0..3
@@ -217,10 +237,10 @@ function drawTitle(t) {
   sunburst(t, '#e6b34a', '#d7963a');
   ctx.fillStyle = '#7c3a22'; ctx.fillRect(0, 610, W, 110); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 610); ctx.lineTo(W, 610); ctx.stroke();
   ctx.save(); ctx.translate(W / 2, 150); ctx.rotate(Math.sin(t * 1.5) * 0.015);
-  outlinedText('CRITTER', 6, 8, 124, INK, 'center', FONT_D, 2);
-  outlinedText('CRITTER', 0, 0, 124, '#c8323a', 'center', FONT_D, 14);
-  outlinedText('CABARET', 6, 124, 104, INK, 'center', FONT_D, 2);
-  outlinedText('CABARET', 0, 116, 104, PAPER, 'center', FONT_D, 12);
+  outlinedText('THE GREAT', 6, 8, 112, INK, 'center', FONT_D, 2);
+  outlinedText('THE GREAT', 0, 0, 112, '#c8323a', 'center', FONT_D, 14);
+  outlinedText('ZOO', 6, 130, 124, INK, 'center', FONT_D, 2);
+  outlinedText('ZOO', 0, 122, 124, PAPER, 'center', FONT_D, 12);
   ctx.restore();
   // the whole troupe dances a little soft-shoe
   CHAR_ORDER.slice(0, 8).forEach((c, i) => drawDancer(c, 110 + i * 151, 600, 1.15, t + i * 0.4, i % 2 ? -1 : 1));
@@ -264,7 +284,7 @@ function drawMenu(t) {
   sunburst(t, '#3b1a14', '#4c2219');
   rrect(W / 2 - 300, 30, 600, 110, 16, '#2a1608', 6);
   for (let i = 0; i < 26; i++) { const on = (Math.floor(t * 6) + i) % 3 === 0; const x = W / 2 - 280 + (i % 13) * 46.5, y = i < 13 ? 44 : 126; ell(x, y, 6, 6, on ? '#ffe9a8' : '#7a5a2a', 2); }
-  outlinedText('CRITTER CABARET', W / 2, 85, 54, '#ffe066');
+  outlinedText('THE GREAT ZOO', W / 2, 85, 54, '#ffe066');
   outlinedText('v' + (window.GAME_VERSION || '?'), W - 20, 22, 14, PAPER, 'right', FONT_B, 3);
   drawDancer('panda', 190, 560, 1.8, t, 1);
   drawDancer('elephant', 330, 640, 1.5, t + 0.7, 1);
@@ -543,7 +563,7 @@ function drawResults(t) {
   ctx.fillText(g.boss.name + '  ·  ' + DIFFS[g.diff].name, 0, -205);
   const mm = Math.floor(g.time / 60), ss = Math.floor(g.time % 60).toString().padStart(2, '0');
   const rows = [
-    ['Time', `${mm}:${ss}`, `par ${Math.floor(BOSSES[g.type].par / 60)}:${(BOSSES[g.type].par % 60).toString().padStart(2, '0')}` + (R.newTime ? '   ★ NEW BEST TIME' : '')],
+    ['Time', `${mm}:${ss}`, `par ${Math.floor(parOf(g.type) / 60)}:${(parOf(g.type) % 60).toString().padStart(2, '0')}` + (R.newTime ? '   ★ NEW BEST TIME' : '')],
     ['HP bonus', `${Math.max(...g.players.map(p => p.hp))}`, '/ 3'],
     ['Parries', `${Math.min(g.parries, 3)}`, '/ 3'],
     ['Super meter', `${Math.min(g.cardsUsed, 6)}`, '/ 6'],
